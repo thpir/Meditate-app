@@ -7,7 +7,10 @@ import 'package:meditate_app/ui/core/theme/app_colors.dart';
 import 'package:meditate_app/ui/core/ui/avatar_view.dart';
 import 'package:meditate_app/ui/core/ui/custom_dropdown_menu.dart';
 import 'package:meditate_app/ui/core/ui/rounded_button.dart';
-import 'package:meditate_app/ui/home/view_model/home_screen_view_model.dart';
+import 'package:meditate_app/ui/home/view_model/home_view_model.dart';
+import 'package:meditate_app/ui/meditation_session/widgets/meditation_session_screen.dart';
+import 'package:meditate_app/ui/pick_avatar/widgets/pick_avatar_screen.dart';
+import 'package:meditate_app/ui/user_settings/widgets/user_settings_screen.dart';
 import 'package:meditate_app/ui/water_intake/widgets/water_intake_screen.dart';
 import 'package:provider/provider.dart';
 
@@ -17,88 +20,88 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final userPrefs = Provider.of<UserPreferences>(context);
+    final userPrefs = Provider.of<UserPreferences>(context, listen: false);
     return ChangeNotifierProvider(
-      create: (context) => HomeScreenViewModel(userPrefs, context),
+      create: (_) => HomeViewModel(userPrefs),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.dark.copyWith(
           statusBarColor: AppColors.primary,
         ),
         child: Scaffold(
-        backgroundColor: AppColors.primary,
-        extendBodyBehindAppBar: true,
-        body: SafeArea(
-          left: true,
-          right: true,
-          bottom: true,
-          top: true,
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(32.0),
-                child: OrientationBuilder(
-                  builder: (context, orientation) {
-                    if (orientation == Orientation.portrait) {
-                      return const Column(
-                        children: [
-                          Expanded(child: Header()),
-                          SizedBox(height: 32),
-                          Expanded(child: Actions()),
-                        ],
-                      );
-                    } else {
-                      return const Row(
-                        children: [
-                          Expanded(child: Header()),
-                          SizedBox(height: 32),
-                          Expanded(child: Actions()),
-                        ],
-                      );
-                    }
-                  },
-                ),
-              ),
-              PopupMenuButton(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(
-                    30,
-                  ), // Adjust the radius as needed
-                ),
-                color: AppColors.menuBackground,
-                icon: const Icon(Icons.menu, color: AppColors.onPrimary),
-                onSelected: (value) {
-                  if (value == 1) {
-                    Navigator.pushNamed(context, '/user-settings');
-                  } else if (value == 2) {
-                    Navigator.pushNamed(context, '/pick-avatar');
-                  }
-                },
-                itemBuilder:
-                    (context) => [
-                      const PopupMenuItem(value: 1, child: Text('User settings')),
-                      const PopupMenuItem(
-                        value: 2,
-                        child: Text('Pick an avatar'),
-                      ),
-                    ],
-              ),
-              Align(
-                alignment: Alignment.topRight,
-                child: IconButton(
-                  icon: const Icon(
-                    Icons.water_drop_outlined,
-                    color: AppColors.onPrimary,
-                  ),
-                  tooltip: 'Water intake',
-                  onPressed: () => Navigator.pushNamed(
-                    context,
-                    WaterIntakeScreen.routeName,
+          backgroundColor: AppColors.primary,
+          extendBodyBehindAppBar: true,
+          body: SafeArea(
+            left: true,
+            right: true,
+            bottom: true,
+            top: true,
+            child: Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(32.0),
+                  child: OrientationBuilder(
+                    builder: (context, orientation) {
+                      if (orientation == Orientation.portrait) {
+                        return const Column(
+                          children: [
+                            Expanded(child: Header()),
+                            SizedBox(height: 32),
+                            Expanded(child: Actions()),
+                          ],
+                        );
+                      } else {
+                        return const Row(
+                          children: [
+                            Expanded(child: Header()),
+                            SizedBox(height: 32),
+                            Expanded(child: Actions()),
+                          ],
+                        );
+                      }
+                    },
                   ),
                 ),
-              ),
-            ],
+                PopupMenuButton<String>(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      30,
+                    ), // Adjust the radius as needed
+                  ),
+                  color: AppColors.menuBackground,
+                  icon: const Icon(Icons.menu, color: AppColors.onPrimary),
+                  // Each menu item's value is the route of the screen it opens.
+                  onSelected:
+                      (routeName) => Navigator.pushNamed(context, routeName),
+                  itemBuilder:
+                      (context) => const [
+                        PopupMenuItem(
+                          value: UserSettingsScreen.routeName,
+                          child: Text('User settings'),
+                        ),
+                        PopupMenuItem(
+                          value: PickAvatarScreen.routeName,
+                          child: Text('Pick an avatar'),
+                        ),
+                      ],
+                ),
+                Align(
+                  alignment: Alignment.topRight,
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.water_drop_outlined,
+                      color: AppColors.onPrimary,
+                    ),
+                    tooltip: 'Water intake',
+                    onPressed:
+                        () => Navigator.pushNamed(
+                          context,
+                          WaterIntakeScreen.routeName,
+                        ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );
@@ -122,10 +125,8 @@ class Header extends StatelessWidget {
                 tag: 'avatar',
                 child: AvatarView(
                   size: size,
-                  imagePath: context
-                      .watch<HomeScreenViewModel>()
-                      .selectedAvatar
-                      .imagePath,
+                  imagePath:
+                      context.watch<HomeViewModel>().selectedAvatar.imagePath,
                 ),
               );
             },
@@ -133,11 +134,7 @@ class Header extends StatelessWidget {
         ),
         const SizedBox(height: 30),
         Text(
-          'Welcome ${
-            context
-                .watch<UserPreferences>()
-                .name
-          }',
+          'Welcome ${context.watch<HomeViewModel>().name}',
           style: const TextStyle(
             fontSize: 28,
             color: AppColors.onPrimary,
@@ -155,48 +152,39 @@ class Actions extends StatelessWidget {
   List<DropdownMenuEntry> getDurationDropdownMenuEntries() {
     return MeditationDuration.values
         .map(
-          (duration) => DropdownMenuEntry(
-            label: duration.name,
-            value: duration,
-          ),
+          (duration) =>
+              DropdownMenuEntry(label: duration.name, value: duration),
         )
         .toList();
   }
 
   List<DropdownMenuEntry> getSoundDropdownMenuEntries() {
     return MeditationSound.values
-        .map(
-          (sound) => DropdownMenuEntry(
-            label: sound.name,
-            value: sound,
-          ),
-        )
+        .map((sound) => DropdownMenuEntry(label: sound.name, value: sound))
         .toList();
   }
 
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
-      constraints: const BoxConstraints(
-        maxHeight: 350,
-      ),
+      constraints: const BoxConstraints(maxHeight: 350),
       child: Column(
         children: [
           CustomDropdownMenu(
             items: getDurationDropdownMenuEntries(),
-            initialSelection: context.watch<HomeScreenViewModel>().selectedDuration,
+            initialSelection: context.watch<HomeViewModel>().selectedDuration,
             leadingIcon: Icons.timer_outlined,
             newValueSelected: (newValue) {
-              context.read<HomeScreenViewModel>().selectedDuration = newValue;
+              context.read<HomeViewModel>().selectedDuration = newValue;
             },
           ),
           const SizedBox(height: 20),
           CustomDropdownMenu(
             items: getSoundDropdownMenuEntries(),
-            initialSelection: context.watch<HomeScreenViewModel>().selectedSound,
+            initialSelection: context.watch<HomeViewModel>().selectedSound,
             leadingIcon: Icons.music_note_rounded,
             newValueSelected: (newValue) {
-              context.read<HomeScreenViewModel>().selectedSound = newValue;
+              context.read<HomeViewModel>().selectedSound = newValue;
             },
           ),
           const SizedBox(height: 20),
@@ -208,7 +196,13 @@ class Actions extends StatelessWidget {
                   final height = constraints.maxHeight;
                   return RoundedButton(
                     size: height,
-                    buttonAction: context.read<HomeScreenViewModel>().startMeditationSessionButtonPressed,
+                    buttonAction:
+                        () => Navigator.pushNamed(
+                          context,
+                          MeditationSessionScreen.routeName,
+                          arguments:
+                              context.read<HomeViewModel>().sessionArguments,
+                        ),
                     child: Icon(
                       Icons.play_arrow_rounded,
                       color: AppColors.onPrimary,

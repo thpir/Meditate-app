@@ -13,9 +13,7 @@ class WaterIntakeViewModel extends ChangeNotifier {
     _repository.addListener(notifyListeners);
     // A new day may have started since the intake was last loaded or changed.
     _repository.refreshDay();
-    _lifecycleListener = AppLifecycleListener(
-      onResume: _repository.refreshDay,
-    );
+    _lifecycleListener = AppLifecycleListener(onResume: _repository.refreshDay);
   }
 
   bool get loaded => _repository.loaded;

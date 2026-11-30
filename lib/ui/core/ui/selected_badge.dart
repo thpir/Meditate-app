@@ -19,11 +19,7 @@ class SelectedBadge extends StatelessWidget {
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
-      child: Icon(
-        Icons.check,
-        color: AppColors.onPrimary,
-        size: size * 2 / 3,
-      ),
+      child: Icon(Icons.check, color: AppColors.onPrimary, size: size * 2 / 3),
     );
   }
 }

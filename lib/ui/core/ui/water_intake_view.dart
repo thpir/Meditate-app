@@ -16,7 +16,11 @@ class WaterIntakeView extends StatefulWidget {
   final double size;
   final double progress;
 
-  const WaterIntakeView({required this.size, required this.progress, super.key});
+  const WaterIntakeView({
+    required this.size,
+    required this.progress,
+    super.key,
+  });
 
   @override
   State<WaterIntakeView> createState() => _WaterIntakeViewState();
@@ -44,14 +48,17 @@ class _WaterIntakeViewState extends State<WaterIntakeView>
     _ticker = createTicker((elapsed) {
       _time.value = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
     });
-    _levelController = AnimationController(vsync: this, duration: _introDuration)
-      ..addListener(_updateLevel);
+    _levelController = AnimationController(
+      vsync: this,
+      duration: _introDuration,
+    )..addListener(_updateLevel);
   }
 
   double get _target => max(0, widget.progress);
 
   void _updateLevel() {
-    _level.value = _from + (_to - _from) * _curve.transform(_levelController.value);
+    _level.value =
+        _from + (_to - _from) * _curve.transform(_levelController.value);
   }
 
   @override
@@ -102,7 +109,8 @@ class _WaterIntakeViewState extends State<WaterIntakeView>
     final double size = widget.size;
     final double ringPadding = size * 0.04 > 16 ? 16 : size * 0.04;
     return Semantics(
-      label: 'Water intake ${WaterPainter.percentageFor(_target)}% of daily goal',
+      label:
+          'Water intake ${WaterPainter.percentageFor(_target)}% of daily goal',
       image: true,
       child: Container(
         width: size,

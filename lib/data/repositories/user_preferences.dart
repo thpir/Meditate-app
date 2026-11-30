@@ -7,7 +7,7 @@ import 'package:meditate_app/domain/models/meditation_sound.dart';
 import 'package:meditate_app/domain/models/water_goal.dart';
 
 class UserPreferences extends ChangeNotifier {
-  final _prefsService = SharedPrefsService();
+  final SharedPrefsService _prefsService;
   final _loggingService = LoggingService();
   late String _name;
   late Avatar _avatar;
@@ -16,7 +16,9 @@ class UserPreferences extends ChangeNotifier {
   WaterGoal _waterGoal = WaterGoal.defaultGoal;
   var _prefsLoaded = false;
 
-  UserPreferences() {
+  /// [prefsService] can be injected for testing.
+  UserPreferences({SharedPrefsService? prefsService})
+    : _prefsService = prefsService ?? SharedPrefsService() {
     _loadPreferences();
   }
 
@@ -28,35 +30,45 @@ class UserPreferences extends ChangeNotifier {
   bool get prefsLoaded => _prefsLoaded;
 
   set name(String value) {
-    _loggingService.i('Setting name to $value, and saving to SharedPreferences');
+    _loggingService.i(
+      'Setting name to $value, and saving to SharedPreferences',
+    );
     _name = value;
     _prefsService.setString(SharedPrefsService.NAME_KEY, value);
     notifyListeners();
   }
 
   set avatar(Avatar value) {
-    _loggingService.i('Setting avatar to $value, and saving to SharedPreferences');
+    _loggingService.i(
+      'Setting avatar to $value, and saving to SharedPreferences',
+    );
     _avatar = value;
     _prefsService.setInt(SharedPrefsService.AVATAR_KEY, value.id);
     notifyListeners();
   }
 
   set duration(MeditationDuration value) {
-    _loggingService.i('Setting duration to $value, and saving to SharedPreferences');
+    _loggingService.i(
+      'Setting duration to $value, and saving to SharedPreferences',
+    );
     _duration = value;
     _prefsService.setInt(SharedPrefsService.DURATION_KEY, value.id);
     notifyListeners();
   }
 
   set sound(MeditationSound value) {
-    _loggingService.i('Setting sound to $value, and saving to SharedPreferences');
+    _loggingService.i(
+      'Setting sound to $value, and saving to SharedPreferences',
+    );
     _sound = value;
     _prefsService.setInt(SharedPrefsService.SOUND_KEY, value.id);
     notifyListeners();
   }
 
   set waterGoal(WaterGoal value) {
-    _loggingService.i('Setting water goal to $value, and saving to SharedPreferences');
+    _loggingService.i(
+      'Setting water goal to $value, and saving to SharedPreferences',
+    );
     _waterGoal = value;
     _prefsService.setInt(SharedPrefsService.WATER_GOAL_KEY, value.ml);
     notifyListeners();
@@ -78,7 +90,9 @@ class UserPreferences extends ChangeNotifier {
           getWaterGoalFromPrefs(),
         ])
         .catchError((e) {
-          _loggingService.e('Error loading preferences from SharedPreferences: $e');
+          _loggingService.e(
+            'Error loading preferences from SharedPreferences: $e',
+          );
           _loadDefaultPreferences();
           return <void>[];
         })
@@ -94,7 +108,9 @@ class UserPreferences extends ChangeNotifier {
   }
 
   Future<void> getAvatarFromPrefs() async {
-    final int avatarId = await _prefsService.getInt(SharedPrefsService.AVATAR_KEY);
+    final int avatarId = await _prefsService.getInt(
+      SharedPrefsService.AVATAR_KEY,
+    );
     _loggingService.i('Avatar ID from SharedPreferences: $avatarId');
     _avatar = Avatar.values.firstWhere((avatar) => avatar.id == avatarId);
   }
@@ -110,14 +126,18 @@ class UserPreferences extends ChangeNotifier {
   }
 
   Future<void> getSoundFromPrefs() async {
-    final int soundId = await _prefsService.getInt(SharedPrefsService.SOUND_KEY);
+    final int soundId = await _prefsService.getInt(
+      SharedPrefsService.SOUND_KEY,
+    );
     _loggingService.i('Sound ID from SharedPreferences: $soundId');
     _sound = MeditationSound.values.firstWhere((sound) => sound.id == soundId);
   }
 
   Future<void> getWaterGoalFromPrefs() async {
     // Stored as ml; 0 (nothing stored yet) falls back to the default goal.
-    final int waterGoalMl = await _prefsService.getInt(SharedPrefsService.WATER_GOAL_KEY);
+    final int waterGoalMl = await _prefsService.getInt(
+      SharedPrefsService.WATER_GOAL_KEY,
+    );
     _loggingService.i('Water goal (ml) from SharedPreferences: $waterGoalMl');
     _waterGoal = WaterGoal.fromMl(waterGoalMl);
   }

@@ -56,9 +56,10 @@ class CustomDropdownMenu extends StatelessWidget {
             ),
           ),
           menuHeight: 200,
-          width: expand
-              ? null
-              : max(100, min(300, MediaQuery.sizeOf(context).width * 0.8)),
+          width:
+              expand
+                  ? null
+                  : max(100, min(300, MediaQuery.sizeOf(context).width * 0.8)),
           expandedInsets: expand ? EdgeInsets.zero : null,
           inputDecorationTheme: InputDecorationTheme(
             enabledBorder: OutlineInputBorder(

@@ -13,7 +13,7 @@ class UserSettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final userPrefs = Provider.of<UserPreferences>(context);
+    final userPrefs = Provider.of<UserPreferences>(context, listen: false);
     return ChangeNotifierProvider(
       create: (_) => UserSettingsViewModel(userPrefs),
       child: Scaffold(
@@ -56,24 +56,28 @@ class UserSettingsList extends StatelessWidget {
               leadingIcon: Icons.self_improvement_rounded,
               hintText: 'Enter your name',
               controller: context.read<UserSettingsViewModel>().nameController,
-              onChanged: context.read<UserSettingsViewModel>().nameTextFieldOnChanged,
+              onChanged:
+                  context.read<UserSettingsViewModel>().nameTextFieldOnChanged,
             ),
             const SizedBox(height: 20),
             ConstrainedBox(
               // Same max width as CustomTextField, so both line up.
               constraints: const BoxConstraints(maxWidth: 400),
               child: CustomDropdownMenu(
-                items: WaterGoal.values
-                    .map(
-                      (goal) => DropdownMenuEntry(
-                        label: '${goal.name} per day',
-                        value: goal,
-                      ),
-                    )
-                    .toList(),
-                initialSelection: context.read<UserSettingsViewModel>().waterGoal,
+                items:
+                    WaterGoal.values
+                        .map(
+                          (goal) => DropdownMenuEntry(
+                            label: '${goal.name} per day',
+                            value: goal,
+                          ),
+                        )
+                        .toList(),
+                initialSelection:
+                    context.read<UserSettingsViewModel>().waterGoal,
                 leadingIcon: Icons.water_drop_outlined,
-                newValueSelected: context.read<UserSettingsViewModel>().waterGoalSelected,
+                newValueSelected:
+                    context.read<UserSettingsViewModel>().waterGoalSelected,
                 expand: true,
               ),
             ),

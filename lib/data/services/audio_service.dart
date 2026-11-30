@@ -12,7 +12,9 @@ class AudioService {
   Future<void> initiateAudio(String path) async {
     _loggingService.d('Initiating audio with path: $path');
     try {
-      final AudioSource audioSource = AudioSource.uri(Uri.parse('asset:///$path'));
+      final AudioSource audioSource = AudioSource.uri(
+        Uri.parse('asset:///$path'),
+      );
       await _audioPlayer.setAudioSource(audioSource);
       await _audioPlayer.setLoopMode(LoopMode.all);
     } catch (e) {
