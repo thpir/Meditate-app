@@ -3,6 +3,7 @@
 ## Next release
 
 - Fixed the selected badge on the Pick an avatar screen not moving to a newly tapped avatar.
+- Refactored the Home and meditation session code to follow the architecture conventions.
 
 ## 0.3.0+5
 

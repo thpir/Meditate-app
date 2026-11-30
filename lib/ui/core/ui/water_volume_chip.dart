@@ -42,19 +42,20 @@ class WaterVolumeChip extends StatelessWidget {
                 width: 1,
               ),
               color: selected ? AppColors.onPrimary : null,
-              gradient: selected
-                  ? null
-                  : const LinearGradient(
-                      colors: [
-                        AppColors.quaternary,
-                        AppColors.quaternary,
-                        AppColors.tertiary,
-                        AppColors.tertiary,
-                        AppColors.primary,
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+              gradient:
+                  selected
+                      ? null
+                      : const LinearGradient(
+                        colors: [
+                          AppColors.quaternary,
+                          AppColors.quaternary,
+                          AppColors.tertiary,
+                          AppColors.tertiary,
+                          AppColors.primary,
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
             ),
             child: AnimatedDefaultTextStyle(
               duration: _animationDuration,

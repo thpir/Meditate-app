@@ -1,41 +1,34 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:keep_screen_on/keep_screen_on.dart';
+import 'package:flutter/foundation.dart';
+import 'package:meditate_app/data/repositories/meditation_session_repository.dart';
 import 'package:meditate_app/data/repositories/user_preferences.dart';
-import 'package:meditate_app/data/services/audio_service.dart';
 import 'package:meditate_app/data/services/logging_service.dart';
 import 'package:meditate_app/domain/models/avatar.dart';
 import 'package:meditate_app/domain/models/meditation_duration.dart';
-import 'package:meditate_app/domain/models/meditation_sound.dart';
-import 'package:vibration/vibration.dart';
 
 class MeditationSessionViewModel extends ChangeNotifier {
   final _loggingService = LoggingService();
   final UserPreferences _userPreferences;
+  final MeditationSessionRepository _session;
   final MeditationDuration duration;
-  final MeditationSound sound;
-  late AudioService _audioService;
   var _isPlaying = false;
   var _timePassed = 0;
+  var _disposed = false;
 
   MeditationSessionViewModel(
-    this._userPreferences, {
+    this._userPreferences,
+    this._session, {
     required this.duration,
-    required this.sound,
   }) {
     _loggingService.d('constructing MeditationSessionViewModel');
-    _audioService = AudioService();
-    KeepScreenOn.turnOn();
     _initSession();
   }
 
   @override
   Future<void> dispose() async {
     _loggingService.d('disposing MeditationSessionViewModel');
-    await KeepScreenOn.turnOff();
+    _disposed = true;
     _isPlaying = false;
-    if (sound.audioPath != null) {
-      await _audioService.dispose();
-    }
+    await _session.close();
     super.dispose();
   }
 
@@ -70,23 +63,19 @@ class MeditationSessionViewModel extends ChangeNotifier {
   }
 
   Future<void> _initSession() async {
-    await _initAudio();
-    await _startSession();
-  }
-
-  Future<void> _initAudio() async {
-    if (sound.audioPath != null) {
-      await _audioService.initiateAudio(sound.audioPath!);
+    await _session.open();
+    // The user may have left the screen while the sound was loading.
+    if (_disposed) {
+      return;
     }
+    await _startSession();
   }
 
   Future<void> _startSession() async {
     _isPlaying = true;
-    if (sound.audioPath != null) {
-      _audioService.playAudio();
-    }
-    await _timerTick();
+    _session.play();
     notifyListeners();
+    await _timerTick();
   }
 
   Future<void> _timerTick() async {
@@ -99,7 +88,7 @@ class MeditationSessionViewModel extends ChangeNotifier {
       if (_sessionIsOver()) {
         _pauseSession();
         _stopSession();
-        await _notifyUserWithVibration();
+        await _session.signalEnd();
         break;
       }
     }
@@ -109,25 +98,13 @@ class MeditationSessionViewModel extends ChangeNotifier {
 
   void _pauseSession() {
     _isPlaying = false;
-    if (sound.audioPath != null) {
-      _audioService.pauseAudio();
-    }
+    _session.pause();
     notifyListeners();
   }
 
   void _stopSession() {
     _timePassed = 0;
-    if (sound.audioPath != null) {
-      _audioService.stopAudio();
-    }
+    _session.stop();
     notifyListeners();
-  }
-
-  Future<void> _notifyUserWithVibration() async {
-    if (await Vibration.hasVibrator()) {
-      await Vibration.vibrate(
-        pattern: [0, 400, 200, 400, 200, 800],
-      );
-    }
   }
 }

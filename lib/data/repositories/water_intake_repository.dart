@@ -49,7 +49,9 @@ class WaterIntakeRepository extends ChangeNotifier {
       _intakeDate = await _prefsService.getString(
         SharedPrefsService.WATER_INTAKE_DATE_KEY,
       );
-      _intakeMl = await _prefsService.getInt(SharedPrefsService.WATER_INTAKE_KEY);
+      _intakeMl = await _prefsService.getInt(
+        SharedPrefsService.WATER_INTAKE_KEY,
+      );
       _selectedVolume = WaterVolume.fromMl(
         await _prefsService.getInt(SharedPrefsService.WATER_VOLUME_KEY),
       );
@@ -73,7 +75,9 @@ class WaterIntakeRepository extends ChangeNotifier {
     if (_intakeDate == today) {
       return;
     }
-    _loggingService.i('Water intake date $_intakeDate is not today ($today), resetting intake');
+    _loggingService.i(
+      'Water intake date $_intakeDate is not today ($today), resetting intake',
+    );
     _intakeDate = today;
     _intakeMl = 0;
     notifyListeners();
@@ -106,7 +110,10 @@ class WaterIntakeRepository extends ChangeNotifier {
     _selectedVolume = volume;
     notifyListeners();
     try {
-      await _prefsService.setInt(SharedPrefsService.WATER_VOLUME_KEY, volume.ml);
+      await _prefsService.setInt(
+        SharedPrefsService.WATER_VOLUME_KEY,
+        volume.ml,
+      );
     } catch (e) {
       _loggingService.e('Error saving selected water volume: $e');
     }
@@ -118,7 +125,10 @@ class WaterIntakeRepository extends ChangeNotifier {
         SharedPrefsService.WATER_INTAKE_DATE_KEY,
         _intakeDate,
       );
-      await _prefsService.setInt(SharedPrefsService.WATER_INTAKE_KEY, _intakeMl);
+      await _prefsService.setInt(
+        SharedPrefsService.WATER_INTAKE_KEY,
+        _intakeMl,
+      );
     } catch (e) {
       _loggingService.e('Error saving water intake: $e');
     }

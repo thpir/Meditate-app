@@ -69,7 +69,10 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt(SharedPrefsService.WATER_INTAKE_KEY), 200);
-    expect(prefs.getString(SharedPrefsService.WATER_INTAKE_DATE_KEY), '2026-11-23');
+    expect(
+      prefs.getString(SharedPrefsService.WATER_INTAKE_DATE_KEY),
+      '2026-11-23',
+    );
   });
 
   test('resets the intake when loaded on a later day', () async {
@@ -85,7 +88,10 @@ void main() {
     expect(repository.selectedVolume, WaterVolume.ml300); // volume is kept
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt(SharedPrefsService.WATER_INTAKE_KEY), 0);
-    expect(prefs.getString(SharedPrefsService.WATER_INTAKE_DATE_KEY), '2026-11-23');
+    expect(
+      prefs.getString(SharedPrefsService.WATER_INTAKE_DATE_KEY),
+      '2026-11-23',
+    );
   });
 
   test('resets when the day changes while the app is running', () async {

@@ -4,9 +4,9 @@
 |---|---|
 | **Product** | Meditate App |
 | **Product version** | 0.3.0+5 |
-| **Last updated** | 2026-11-27 |
+| **Last updated** | 2026-11-30 |
 | **Owner** | thpir |
-| **Related documents** | [README.md](README.md) (architecture, conventions, design system) · [CHANGELOG.md](CHANGELOG.md) (release history) |
+| **Related documents** | [ARCHITECTURE.md](ARCHITECTURE.md) (code structure, conventions, design system) · [README.md](README.md) (overview, screens) · [CHANGELOG.md](CHANGELOG.md) (release history) |
 
 ## 1. About this document
 
@@ -15,7 +15,7 @@ This PRD records what the Meditate App does today and why. It is the reference f
 - **Readers:** the owner, and AI coding agents working on the codebase.
 - **Scope:** current behaviour only. Requirements describe the app *as it behaves*, rough edges included. Gaps are listed separately under [Known limitations](#10-known-limitations).
 - **IDs:** every item has a stable ID: `FR-<AREA>-<NN>` for functional requirements, `NFR-<CATEGORY>-<NN>` for non-functional requirements and `KL-<NN>` for known limitations. IDs are never renumbered or reused. A dropped requirement keeps its ID and is marked *Removed*.
-- **Out of scope:** code structure (MVVM, layers, naming) and the design system are documented in the README.
+- **Out of scope:** code structure (MVVM, layers, naming) and the design system are documented in [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Keeping it current:** whenever app behaviour changes, update the affected requirements, the known limitations and the header above (see `CLAUDE.md`).
 
 ## 2. Product overview
@@ -265,7 +265,7 @@ When the elapsed time reaches the total duration:
 
 ## 8. Data and persistence
 
-All data is stored on the device with `shared_preferences`. A choice is stored as its option's stable `id` or as its value in ml, never as its position in the list (see README › Layers › Domain models).
+All data is stored on the device with `shared_preferences`. A choice is stored as its option's stable `id` or as its value in ml, never as its position in the list (see [ARCHITECTURE.md › Domain models](ARCHITECTURE.md#domain-models)).
 
 | Key | Stores | Value when missing or unknown |
 |---|---|---|

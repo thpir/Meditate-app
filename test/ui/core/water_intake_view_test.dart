@@ -13,7 +13,9 @@ void main() {
     testWidgets('renders and animates at progress $progress', (tester) async {
       await tester.pumpWidget(host(progress));
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(seconds: 3)); // rise done, bubbles running
+      await tester.pump(
+        const Duration(seconds: 3),
+      ); // rise done, bubbles running
       expect(tester.takeException(), isNull);
       expect(find.byType(WaterIntakeView), findsOneWidget);
     });
@@ -22,7 +24,10 @@ void main() {
   testWidgets('semantics label shows the floored percentage', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(host(0.357));
-    expect(find.bySemanticsLabel('Water intake 35% of daily goal'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Water intake 35% of daily goal'),
+      findsOneWidget,
+    );
     handle.dispose();
   });
 
@@ -32,14 +37,16 @@ void main() {
 
     await tester.pumpWidget(host(0.5));
     await tester.pump(const Duration(milliseconds: 100));
-    final painter = tester
-        .widget<CustomPaint>(
-          find.descendant(
-            of: find.byType(WaterIntakeView),
-            matching: find.byType(CustomPaint),
-          ),
-        )
-        .painter! as WaterPainter;
+    final painter =
+        tester
+                .widget<CustomPaint>(
+                  find.descendant(
+                    of: find.byType(WaterIntakeView),
+                    matching: find.byType(CustomPaint),
+                  ),
+                )
+                .painter!
+            as WaterPainter;
     final midway = painter.level.value;
     expect(midway, greaterThan(0.3));
     expect(midway, lessThan(0.5));

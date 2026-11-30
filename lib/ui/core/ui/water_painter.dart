@@ -32,7 +32,8 @@ class WaterPainter extends CustomPainter {
   static const _center = Offset(120, 120);
   static const double _radius = 110;
   static const double _bottom = 230;
-  static const double _margin = 9; // keeps waves hidden at 0% / covering at 100%
+  static const double _margin =
+      9; // keeps waves hidden at 0% / covering at 100%
 
   static const _waterTop = Color(0xFF858CC4);
   static const _waterBottom = Color(0xFF535A91);
@@ -66,7 +67,8 @@ class WaterPainter extends CustomPainter {
 
   /// Water surface height (in SVG units) for a fill fraction [p] in 0..1.
   static double surfaceY(double p) =>
-      (_bottom + _margin) - p * ((_bottom - (_center.dy - _radius)) + 2 * _margin);
+      (_bottom + _margin) -
+      p * ((_bottom - (_center.dy - _radius)) + 2 * _margin);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -81,13 +83,31 @@ class WaterPainter extends CustomPainter {
 
     final frontShift = _frontPeriod * ((t % _frontLoop) / _frontLoop);
     final backShift = -_backPeriod * ((t % _backLoop) / _backLoop);
-    final frontFill = _wave(-240, 480, _frontPeriod, _frontAmplitude, frontShift, surface, closed: true);
+    final frontFill = _wave(
+      -240,
+      480,
+      _frontPeriod,
+      _frontAmplitude,
+      frontShift,
+      surface,
+      closed: true,
+    );
 
     // Water, clipped to the circle.
     canvas.save();
-    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: _center, radius: _radius)));
+    canvas.clipPath(
+      Path()..addOval(Rect.fromCircle(center: _center, radius: _radius)),
+    );
     canvas.drawPath(
-      _wave(-320, 560, _backPeriod, _backAmplitude, backShift, surface - 4, closed: true),
+      _wave(
+        -320,
+        560,
+        _backPeriod,
+        _backAmplitude,
+        backShift,
+        surface - 4,
+        closed: true,
+      ),
       Paint()..color = _waterBack.withValues(alpha: 0.6),
     );
     canvas.drawPath(
@@ -100,7 +120,15 @@ class WaterPainter extends CustomPainter {
         ),
     );
     canvas.drawPath(
-      _wave(-240, 480, _frontPeriod, _frontAmplitude, frontShift, surface, closed: false),
+      _wave(
+        -240,
+        480,
+        _frontPeriod,
+        _frontAmplitude,
+        frontShift,
+        surface,
+        closed: false,
+      ),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
@@ -244,24 +272,35 @@ class WaterPainter extends CustomPainter {
     textScaler: TextScaler.noScaling,
   )..layout();
 
-  void _paintLabel(Canvas canvas, TextPainter text, Color color, double dropScale) {
+  void _paintLabel(
+    Canvas canvas,
+    TextPainter text,
+    Color color,
+    double dropScale,
+  ) {
     canvas.save();
     canvas.translate(_center.dx, _dropCenterY);
     canvas.scale(dropScale);
     canvas.drawPath(_drop, Paint()..color = color);
     canvas.restore();
 
-    final baseline = text.computeDistanceToActualBaseline(TextBaseline.alphabetic);
-    text.paint(canvas, Offset(_center.dx - text.width / 2, _labelBaseline - baseline));
+    final baseline = text.computeDistanceToActualBaseline(
+      TextBaseline.alphabetic,
+    );
+    text.paint(
+      canvas,
+      Offset(_center.dx - text.width / 2, _labelBaseline - baseline),
+    );
   }
 
   /// `M0 -13 C6 -5 10 0 10 5 A10 10 0 0 1 -10 5 C-10 0 -6 -5 0 -13Z`
-  static final _drop = Path()
-    ..moveTo(0, -13)
-    ..cubicTo(6, -5, 10, 0, 10, 5)
-    ..arcToPoint(const Offset(-10, 5), radius: const Radius.circular(10))
-    ..cubicTo(-10, 0, -6, -5, 0, -13)
-    ..close();
+  static final _drop =
+      Path()
+        ..moveTo(0, -13)
+        ..cubicTo(6, -5, 10, 0, 10, 5)
+        ..arcToPoint(const Offset(-10, 5), radius: const Radius.circular(10))
+        ..cubicTo(-10, 0, -6, -5, 0, -13)
+        ..close();
 
   @override
   bool shouldRepaint(WaterPainter oldDelegate) =>

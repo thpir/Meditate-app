@@ -13,7 +13,7 @@ class PickAvatarScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final userPrefs = Provider.of<UserPreferences>(context);
+    final userPrefs = Provider.of<UserPreferences>(context, listen: false);
 
     return ChangeNotifierProvider(
       create: (_) => PickAvatarViewModel(userPrefs),
@@ -50,7 +50,7 @@ class AvatarListView extends StatelessWidget {
   Widget build(BuildContext context) {
     final double screenWidth = MediaQuery.sizeOf(context).width;
 
-  List<Widget> populateWrapWithAvatars() {
+    List<Widget> populateWrapWithAvatars() {
       final List<Widget> avatarWidgets = [];
       final List<Avatar> avatars = Avatar.values.toList();
       for (final avatar in avatars) {
@@ -73,7 +73,9 @@ class AvatarListView extends StatelessWidget {
                 Align(
                   alignment: Alignment.bottomRight,
                   child: Visibility(
-                    visible: avatar.id == context.watch<PickAvatarViewModel>().selectedAvatar.id,
+                    visible:
+                        avatar.id ==
+                        context.watch<PickAvatarViewModel>().selectedAvatar.id,
                     child: SelectedBadge(size: avatarSize / 4),
                   ),
                 ),

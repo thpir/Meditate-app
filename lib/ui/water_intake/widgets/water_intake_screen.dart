@@ -17,7 +17,10 @@ class WaterIntakeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final userPrefs = Provider.of<UserPreferences>(context, listen: false);
-    final waterIntake = Provider.of<WaterIntakeRepository>(context, listen: false);
+    final waterIntake = Provider.of<WaterIntakeRepository>(
+      context,
+      listen: false,
+    );
     return ChangeNotifierProvider(
       create: (_) => WaterIntakeViewModel(userPrefs, waterIntake),
       child: Scaffold(
@@ -103,10 +106,11 @@ class WaterIntakeHeader extends StatelessWidget {
           child: AspectRatio(
             aspectRatio: 1,
             child: LayoutBuilder(
-              builder: (context, constraints) => WaterIntakeView(
-                size: min(constraints.maxWidth, constraints.maxHeight),
-                progress: viewModel.progress,
-              ),
+              builder:
+                  (context, constraints) => WaterIntakeView(
+                    size: min(constraints.maxWidth, constraints.maxHeight),
+                    progress: viewModel.progress,
+                  ),
             ),
           ),
         ),

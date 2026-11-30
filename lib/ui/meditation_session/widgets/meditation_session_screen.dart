@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:meditate_app/data/repositories/meditation_session_repository.dart';
 import 'package:meditate_app/data/repositories/user_preferences.dart';
 import 'package:meditate_app/domain/models/meditation_duration.dart';
 import 'package:meditate_app/domain/models/meditation_sound.dart';
 import 'package:meditate_app/ui/core/theme/app_colors.dart';
 import 'package:meditate_app/ui/core/ui/avatar_view.dart';
-import 'package:meditate_app/ui/meditation_session/view_models/meditation_session_view_model.dart';
+import 'package:meditate_app/ui/meditation_session/view_model/meditation_session_view_model.dart';
 import 'package:provider/provider.dart';
 
 class MeditationSessionScreen extends StatelessWidget {
@@ -13,17 +14,24 @@ class MeditationSessionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final userPrefs = Provider.of<UserPreferences>(context);
-    final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>;
+    final userPrefs = Provider.of<UserPreferences>(context, listen: false);
+    final args =
+        ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>;
     final duration = args['duration'] as MeditationDuration;
     final sound = args['sound'] as MeditationSound;
 
     return ChangeNotifierProvider(
-      create: (_) => MeditationSessionViewModel(userPrefs, duration: duration, sound: sound),
+      // One repository per session; the view model closes it in dispose().
+      create:
+          (_) => MeditationSessionViewModel(
+            userPrefs,
+            MeditationSessionRepository(sound: sound),
+            duration: duration,
+          ),
       child: const Scaffold(
         backgroundColor: AppColors.primary,
         extendBodyBehindAppBar: false,
-        body: SessionBody()
+        body: SessionBody(),
       ),
     );
   }
@@ -35,88 +43,93 @@ class SessionBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-          left: true,
-          right: true,
-          bottom: true,
-          top: true,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              OrientationBuilder(
-                builder: (context, orientation) {
-                  if (orientation == Orientation.portrait) {
-                    return Padding(
-                      padding: EdgeInsets.only(
-                        top: AppBar().preferredSize.height,
-                      ),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Align(
-                            alignment: Alignment.topCenter,
-                            child: SizedBox(
-                              height: MediaQuery.sizeOf(context).height * .65,
-                              width: MediaQuery.sizeOf(context).width,
-                              child: ClipRect(
-                                child: OverflowBox(
-                                  maxWidth: double.infinity,
-                                  alignment: Alignment.topCenter,
-                                  child: Hero(
-                                    tag: 'avatar',
-                                    child: AvatarView(
-                                      size:
-                                          MediaQuery.sizeOf(context).height * .7,
-                                      imagePath: context.read<MeditationSessionViewModel>().selectedAvatar.imagePath,
-                                    ),
-                                  ),
+      left: true,
+      right: true,
+      bottom: true,
+      top: true,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          OrientationBuilder(
+            builder: (context, orientation) {
+              if (orientation == Orientation.portrait) {
+                return Padding(
+                  padding: EdgeInsets.only(top: AppBar().preferredSize.height),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Align(
+                        alignment: Alignment.topCenter,
+                        child: SizedBox(
+                          height: MediaQuery.sizeOf(context).height * .65,
+                          width: MediaQuery.sizeOf(context).width,
+                          child: ClipRect(
+                            child: OverflowBox(
+                              maxWidth: double.infinity,
+                              alignment: Alignment.topCenter,
+                              child: Hero(
+                                tag: 'avatar',
+                                child: AvatarView(
+                                  size: MediaQuery.sizeOf(context).height * .7,
+                                  imagePath:
+                                      context
+                                          .read<MeditationSessionViewModel>()
+                                          .selectedAvatar
+                                          .imagePath,
                                 ),
                               ),
                             ),
                           ),
-                          Align(
-                            alignment: Alignment.bottomCenter,
-                            child: SessionControls(
-                              size:
-                                  MediaQuery.sizeOf(context).width >
-                                          MediaQuery.sizeOf(context).height
-                                      ? MediaQuery.sizeOf(context).height * 0.3
-                                      : MediaQuery.sizeOf(context).width * .6,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    );
-                  } else {
-                    return Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: AvatarView(
-                            size: MediaQuery.sizeOf(context).height * .7,
-                            imagePath: context.read<MeditationSessionViewModel>().selectedAvatar.imagePath,
-                          ),
+                      Align(
+                        alignment: Alignment.bottomCenter,
+                        child: SessionControls(
+                          size:
+                              MediaQuery.sizeOf(context).width >
+                                      MediaQuery.sizeOf(context).height
+                                  ? MediaQuery.sizeOf(context).height * 0.3
+                                  : MediaQuery.sizeOf(context).width * .6,
                         ),
-                        Expanded(
-                          child: SessionControls(
-                            size: MediaQuery.sizeOf(context).height * .7,
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                },
-              ),
-              Align(
-                alignment: Alignment.topLeft,
-                child: IconButton(
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded),
-                  color: AppColors.onPrimary,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ),
-            ],
+                      ),
+                    ],
+                  ),
+                );
+              } else {
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: AvatarView(
+                        size: MediaQuery.sizeOf(context).height * .7,
+                        imagePath:
+                            context
+                                .read<MeditationSessionViewModel>()
+                                .selectedAvatar
+                                .imagePath,
+                      ),
+                    ),
+                    Expanded(
+                      child: SessionControls(
+                        size: MediaQuery.sizeOf(context).height * .7,
+                      ),
+                    ),
+                  ],
+                );
+              }
+            },
           ),
-        );
+          Align(
+            alignment: Alignment.topLeft,
+            child: IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new_rounded),
+              color: AppColors.onPrimary,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -172,10 +185,15 @@ class SessionControls extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 InkWell(
-                  onTap: context.read<MeditationSessionViewModel>().playButtonPressed,
-                  child: Icon(context.watch<MeditationSessionViewModel>().isPlaying
-                      ? Icons.pause
-                      : Icons.play_arrow),
+                  onTap:
+                      context
+                          .read<MeditationSessionViewModel>()
+                          .playButtonPressed,
+                  child: Icon(
+                    context.watch<MeditationSessionViewModel>().isPlaying
+                        ? Icons.pause
+                        : Icons.play_arrow,
+                  ),
                 ),
                 Text(
                   context.watch<MeditationSessionViewModel>().timePassed,

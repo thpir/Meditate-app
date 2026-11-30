@@ -37,7 +37,8 @@ class MainApp extends StatelessWidget {
         ),
         routes: {
           HomeScreen.routeName: (context) => const HomeScreen(),
-          MeditationSessionScreen.routeName: (context) => const MeditationSessionScreen(),
+          MeditationSessionScreen.routeName:
+              (context) => const MeditationSessionScreen(),
           UserSettingsScreen.routeName: (context) => const UserSettingsScreen(),
           PickAvatarScreen.routeName: (context) => const PickAvatarScreen(),
           WaterIntakeScreen.routeName: (context) => const WaterIntakeScreen(),
