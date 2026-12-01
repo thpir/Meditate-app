@@ -5,8 +5,8 @@ import 'package:meditate_app/data/repositories/user_preferences.dart';
 import 'package:meditate_app/data/repositories/water_intake_repository.dart';
 import 'package:meditate_app/ui/core/theme/app_colors.dart';
 import 'package:meditate_app/ui/core/ui/rounded_button.dart';
+import 'package:meditate_app/ui/core/ui/selectable_chip.dart';
 import 'package:meditate_app/ui/core/ui/water_intake_view.dart';
-import 'package:meditate_app/ui/core/ui/water_volume_chip.dart';
 import 'package:meditate_app/ui/water_intake/view_model/water_intake_view_model.dart';
 import 'package:provider/provider.dart';
 
@@ -145,7 +145,7 @@ class WaterIntakeControls extends StatelessWidget {
           runSpacing: 8,
           children: [
             for (final volume in viewModel.volumes)
-              WaterVolumeChip(
+              SelectableChip(
                 label: volume.label,
                 selected: volume == viewModel.selectedVolume,
                 onTap: () => viewModel.selectVolume(volume),

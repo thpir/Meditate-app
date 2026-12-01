@@ -10,6 +10,7 @@ import 'package:meditate_app/ui/core/ui/rounded_button.dart';
 import 'package:meditate_app/ui/home/view_model/home_view_model.dart';
 import 'package:meditate_app/ui/meditation_session/widgets/meditation_session_screen.dart';
 import 'package:meditate_app/ui/pick_avatar/widgets/pick_avatar_screen.dart';
+import 'package:meditate_app/ui/stand_up_alert/widgets/stand_up_alert_screen.dart';
 import 'package:meditate_app/ui/user_settings/widgets/user_settings_screen.dart';
 import 'package:meditate_app/ui/water_intake/widgets/water_intake_screen.dart';
 import 'package:provider/provider.dart';
@@ -86,17 +87,34 @@ class HomeScreen extends StatelessWidget {
                 ),
                 Align(
                   alignment: Alignment.topRight,
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.water_drop_outlined,
-                      color: AppColors.onPrimary,
-                    ),
-                    tooltip: 'Water intake',
-                    onPressed:
-                        () => Navigator.pushNamed(
-                          context,
-                          WaterIntakeScreen.routeName,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(
+                          Icons.accessibility_new_rounded,
+                          color: AppColors.onPrimary,
                         ),
+                        tooltip: 'Stand-up alert',
+                        onPressed:
+                            () => Navigator.pushNamed(
+                              context,
+                              StandUpAlertScreen.routeName,
+                            ),
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.water_drop_outlined,
+                          color: AppColors.onPrimary,
+                        ),
+                        tooltip: 'Water intake',
+                        onPressed:
+                            () => Navigator.pushNamed(
+                              context,
+                              WaterIntakeScreen.routeName,
+                            ),
+                      ),
+                    ],
                   ),
                 ),
               ],

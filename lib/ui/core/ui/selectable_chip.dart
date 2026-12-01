@@ -4,12 +4,12 @@ import 'package:meditate_app/ui/core/theme/app_colors.dart';
 /// A selectable pill in the style of [CustomDropdownMenu] / [CustomTextField]:
 /// a light green outer pill around a gradient pill with a thin border.
 /// When [selected], the inner pill turns dark with light text.
-class WaterVolumeChip extends StatelessWidget {
+class SelectableChip extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback? onTap;
 
-  const WaterVolumeChip({
+  const SelectableChip({
     required this.label,
     this.selected = false,
     this.onTap,

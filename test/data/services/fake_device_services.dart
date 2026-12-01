@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:meditate_app/data/services/audio_service.dart';
+import 'package:meditate_app/data/services/background_task_service.dart';
+import 'package:meditate_app/data/services/notification_service.dart';
 import 'package:meditate_app/data/services/screen_wake_service.dart';
 import 'package:meditate_app/data/services/vibration_service.dart';
 
@@ -49,4 +51,67 @@ class FakeVibrationService implements VibrationService {
 
   @override
   Future<void> vibrate(List<int> pattern) async => patterns.add(pattern);
+}
+
+/// Records the notifications instead of showing them.
+class FakeNotificationService implements NotificationService {
+  /// What [requestPermission] returns.
+  var permissionGranted = true;
+  var permissionRequests = 0;
+  final shown = <({int id, String channelId, String title, String body})>[];
+
+  @override
+  Future<bool> requestPermission() async {
+    permissionRequests++;
+    return permissionGranted;
+  }
+
+  @override
+  Future<void> show({
+    required int id,
+    required String channelId,
+    required String channelName,
+    required String channelDescription,
+    required String title,
+    required String body,
+  }) async =>
+      shown.add((id: id, channelId: channelId, title: title, body: body));
+}
+
+/// Keeps the scheduled tasks in memory instead of scheduling them.
+class FakeBackgroundTaskService implements BackgroundTaskService {
+  final calls = <String>[];
+
+  /// The scheduled tasks by name, with their frequency.
+  final scheduled = <String, Duration>{};
+
+  @override
+  Future<void> initialize(Function callbackDispatcher) async =>
+      calls.add('initialize');
+
+  @override
+  void executeTask(Future<bool> Function(String taskName) handler) =>
+      calls.add('executeTask');
+
+  @override
+  Future<void> registerPeriodicTask(
+    String name,
+    Duration frequency, {
+    Duration initialDelay = Duration.zero,
+  }) async {
+    calls.add(
+      'register $name every ${frequency.inMinutes} min, '
+      'first after ${initialDelay.inMinutes} min',
+    );
+    scheduled[name] = frequency;
+  }
+
+  @override
+  Future<void> cancel(String name) async {
+    calls.add('cancel $name');
+    scheduled.remove(name);
+  }
+
+  @override
+  Future<bool> isScheduled(String name) async => scheduled.containsKey(name);
 }

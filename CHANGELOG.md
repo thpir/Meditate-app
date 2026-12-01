@@ -2,8 +2,11 @@
 
 ## Next release
 
+## 0.4.0+6
+
 - Fixed the selected badge on the Pick an avatar screen not moving to a newly tapped avatar.
 - Refactored the Home and meditation session code to follow the architecture conventions.
+- Added a stand-up alert that sends a notification to stand up at a chosen interval during a chosen time window.
 
 ## 0.3.0+5
 

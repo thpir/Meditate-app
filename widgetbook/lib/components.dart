@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:meditate_app/domain/models/avatar.dart';
 import 'package:meditate_app/domain/models/meditation_duration.dart';
 import 'package:meditate_app/domain/models/meditation_sound.dart';
+import 'package:meditate_app/domain/models/stand_up_interval.dart';
 import 'package:meditate_app/domain/models/water_goal.dart';
 import 'package:meditate_app/domain/models/water_volume.dart';
 import 'package:meditate_app/ui/core/theme/app_colors.dart';
@@ -9,10 +10,12 @@ import 'package:meditate_app/ui/core/ui/avatar_view.dart';
 import 'package:meditate_app/ui/core/ui/custom_dropdown_menu.dart';
 import 'package:meditate_app/ui/core/ui/custom_text_field.dart';
 import 'package:meditate_app/ui/core/ui/rounded_button.dart';
+import 'package:meditate_app/ui/core/ui/selectable_chip.dart';
 import 'package:meditate_app/ui/core/ui/selected_badge.dart';
+import 'package:meditate_app/ui/core/ui/time_field.dart';
+import 'package:meditate_app/ui/core/ui/toggle_circle_button.dart';
 import 'package:meditate_app/ui/core/ui/waiting_screen.dart';
 import 'package:meditate_app/ui/core/ui/water_intake_view.dart';
-import 'package:meditate_app/ui/core/ui/water_volume_chip.dart';
 import 'package:widgetbook/widgetbook.dart';
 
 /// The reusable widgets in `lib/ui/core/ui`.
@@ -161,6 +164,27 @@ final List<WidgetbookNode> components = [
     ],
   ),
   WidgetbookComponent(
+    name: 'SelectableChip',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Default',
+        builder: (context) => SelectableChip(
+          label: context.knobs.string(label: 'Label', initialValue: '200 ml'),
+          selected: context.knobs.boolean(label: 'Selected', initialValue: true),
+          onTap: () {},
+        ),
+      ),
+      WidgetbookUseCase(
+        name: 'Volume picker',
+        builder: (context) => const _VolumePicker(),
+      ),
+      WidgetbookUseCase(
+        name: 'Interval picker',
+        builder: (context) => const _IntervalPicker(),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
     name: 'SelectedBadge',
     useCases: [
       WidgetbookUseCase(
@@ -173,6 +197,83 @@ final List<WidgetbookNode> components = [
             max: 120,
           ),
         ),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'TimeField',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Time window',
+        builder: (context) => Padding(
+          padding: const EdgeInsets.all(16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TimeField(
+                    leadingIcon: Icons.wb_sunny_outlined,
+                    caption: context.knobs.string(
+                      label: 'Start caption',
+                      initialValue: 'From',
+                    ),
+                    value: context.knobs.string(
+                      label: 'Start time',
+                      initialValue: '08:00',
+                    ),
+                    onTap: () {},
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TimeField(
+                    leadingIcon: Icons.nights_stay_outlined,
+                    caption: context.knobs.string(
+                      label: 'End caption',
+                      initialValue: 'Until',
+                    ),
+                    value: context.knobs.string(
+                      label: 'End time',
+                      initialValue: '17:00',
+                    ),
+                    onTap: () {},
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ToggleCircleButton',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Default',
+        builder: (context) {
+          final active = context.knobs.boolean(
+            label: 'Active',
+            initialValue: true,
+          );
+          return ToggleCircleButton(
+            size: context.knobs.double.slider(
+              label: 'Size',
+              initialValue: 260,
+              min: 60,
+              max: 500,
+            ),
+            active: active,
+            icon: Icons.accessibility_new_rounded,
+            label: active ? 'On' : 'Off',
+            onTap: () {},
+          );
+        },
+      ),
+      WidgetbookUseCase(
+        name: 'Tap to toggle',
+        builder: (context) => const _StandUpToggle(),
       ),
     ],
   ),
@@ -209,23 +310,6 @@ final List<WidgetbookNode> components = [
       ),
     ],
   ),
-  WidgetbookComponent(
-    name: 'WaterVolumeChip',
-    useCases: [
-      WidgetbookUseCase(
-        name: 'Default',
-        builder: (context) => WaterVolumeChip(
-          label: context.knobs.string(label: 'Label', initialValue: '200 ml'),
-          selected: context.knobs.boolean(label: 'Selected', initialValue: true),
-          onTap: () {},
-        ),
-      ),
-      WidgetbookUseCase(
-        name: 'Volume picker',
-        builder: (context) => const _VolumePicker(),
-      ),
-    ],
-  ),
 ];
 
 /// All volumes as on the water intake screen; tap a chip to select it.
@@ -249,13 +333,68 @@ class _VolumePickerState extends State<_VolumePicker> {
         runSpacing: 8,
         children: [
           for (final volume in WaterVolume.values)
-            WaterVolumeChip(
+            SelectableChip(
               label: volume.label,
               selected: volume == _selected,
               onTap: () => setState(() => _selected = volume),
             ),
         ],
       ),
+    );
+  }
+}
+
+/// All intervals as on the stand-up alert screen; tap a chip to select it.
+class _IntervalPicker extends StatefulWidget {
+  const _IntervalPicker();
+
+  @override
+  State<_IntervalPicker> createState() => _IntervalPickerState();
+}
+
+class _IntervalPickerState extends State<_IntervalPicker> {
+  StandUpInterval _selected = StandUpInterval.defaultInterval;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final interval in StandUpInterval.values)
+            SelectableChip(
+              label: interval.label,
+              selected: interval == _selected,
+              onTap: () => setState(() => _selected = interval),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The stand-up alert toggle; tap it to switch between on and off.
+class _StandUpToggle extends StatefulWidget {
+  const _StandUpToggle();
+
+  @override
+  State<_StandUpToggle> createState() => _StandUpToggleState();
+}
+
+class _StandUpToggleState extends State<_StandUpToggle> {
+  var _active = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return ToggleCircleButton(
+      size: 260,
+      active: _active,
+      icon: Icons.accessibility_new_rounded,
+      label: _active ? 'On' : 'Off',
+      onTap: () => setState(() => _active = !_active),
     );
   }
 }

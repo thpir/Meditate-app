@@ -4,7 +4,7 @@
 |---|---|
 | **Product** | Meditate App |
 | **Product version** | 0.3.0+5 |
-| **Last updated** | 2026-11-30 |
+| **Last updated** | 2026-12-01 |
 | **Owner** | thpir |
 | **Related documents** | [ARCHITECTURE.md](ARCHITECTURE.md) (code structure, conventions, design system) · [README.md](README.md) (overview, screens) · [CHANGELOG.md](CHANGELOG.md) (release history) |
 
@@ -22,13 +22,13 @@ This PRD records what the Meditate App does today and why. It is the reference f
 
 ### Vision
 
-> A calm, private home for healthy daily habits and mindfulness, starting with meditation and hydration.
+> A calm, private home for healthy daily habits and mindfulness, starting with meditation, hydration and regular movement.
 
-Meditation and water intake are the app's first two habits and are equal pillars. The product is meant to grow into a broader healthy-habits app, and every habit it adds should follow the same calm, private and simple approach.
+Meditation, water intake and standing up regularly are the app's first three habits and are equal pillars. The product is meant to grow into a broader healthy-habits app, and every habit it adds should follow the same calm, private and simple approach.
 
 ### Problem
 
-Many meditation and habit apps ask for an account, push subscriptions and bury the basics under content libraries and notifications. Someone who just wants a few quiet minutes, or a nudge to drink enough water, has to wade through all of that.
+Many meditation and habit apps ask for an account, push subscriptions and bury the basics under content libraries and notifications. Someone who just wants a few quiet minutes, a nudge to drink enough water or a reminder to stand up now and then has to wade through all of that.
 
 ### Solution today
 
@@ -36,6 +36,7 @@ A free Android app that does a few things well:
 
 - Start an unguided meditation with a calming background sound in a single tap.
 - Log water in one tap and watch progress toward a personal daily goal.
+- Get a reminder to stand up at a chosen interval, only during the hours you choose.
 - Add a personal touch with a display name and an avatar.
 - Keep everything on the device: no account, no network, no tracking.
 
@@ -54,7 +55,7 @@ A free Android app that does a few things well:
 | Meditation beginners | An easy, non-intimidating way to start | Pick a duration and a sound, tap play. No courses or jargon. |
 | Experienced meditators | A distraction-free timer for unguided practice | Minimal session screen, a looping sound or silence, vibration at the end |
 | Wellness / habit seekers | Simple tools to build healthy daily routines | Meditation and daily water tracking side by side |
-| Busy professionals | Short sessions that fit into a workday | Sessions from 5 minutes, one-tap water logging |
+| Busy professionals | Short sessions that fit into a workday, and a reminder to get up from the desk | Sessions from 5 minutes, one-tap water logging, stand-up reminders during working hours |
 
 ## 4. Goals and non-goals
 
@@ -65,6 +66,7 @@ A free Android app that does a few things well:
 - **G-3** Feel personal and calm (name, avatar, soft visual style).
 - **G-4** Work fully offline and privately, without an account.
 - **G-5** Stay free for everyone.
+- **G-6** Remind the user to stand up regularly during the hours they choose, turned on with a single tap.
 
 ### Non-goals
 
@@ -93,6 +95,7 @@ The repository also contains an iOS project, but iOS isn't supported or distribu
 
 ```
 Loading ──▶ Home ──┬─▶ Meditation session    (play button)
+                   ├─▶ Stand-up alert        (standing-person icon, top right)
                    ├─▶ Water intake          (drop icon, top right)
                    └─▶ Menu (top left) ──┬─▶ User settings
                                          └─▶ Pick an avatar
@@ -123,13 +126,16 @@ On first launch (nothing stored yet) the app uses these values:
 | Daily water goal | 2.00 L |
 | Selected water volume | 200 ml |
 | Today's water intake | 0 ml |
+| Stand-up alert | Off |
+| Stand-up interval | 15 minutes |
+| Stand-up active window | 08:00 to 17:00 |
 
 - No onboarding or setup step is shown: Home opens directly.
 
 **FR-APP-03 · Choices persist**
 Every user choice is stored on the device right away and restored on the next launch.
-- After changing any setting from sections 7.2 to 7.5 and restarting the app, the changed value is shown.
-- Exceptions: session progress isn't stored (FR-SES-08), and water intake is kept only for the current day (FR-WAT-08).
+- After changing any setting from sections 7.2 to 7.6 and restarting the app, the changed value is shown.
+- Exceptions: session progress isn't stored (FR-SES-08), water intake is kept only for the current day (FR-WAT-08), and whether the stand-up alert is on is kept by Android's task scheduler rather than by the app (FR-STA-07).
 
 ### 7.2 Home (FR-HOME)
 
@@ -158,6 +164,10 @@ Every user choice is stored on the device right away and restored on the next la
 
 **FR-HOME-06 · Water intake shortcut**
 - A drop icon (top right, tooltip "Water intake") opens the Water intake screen.
+
+**FR-HOME-07 · Stand-up alert shortcut**
+- A standing-person icon (top right, just left of the drop icon, tooltip "Stand-up alert") opens the Stand-up alert screen.
+- The icon looks the same whether the alert is on or off.
 
 ### 7.3 Meditation session (FR-SES)
 
@@ -263,6 +273,44 @@ When the elapsed time reaches the total duration:
 - Tapping an avatar selects it and saves it right away. The badge moves to the tapped avatar immediately. The user stays on the screen.
 - The selected avatar is shown on Home and in the session screen.
 
+### 7.6 Stand-up alert (FR-STA)
+
+*Source: `lib/ui/stand_up_alert/`, `lib/data/repositories/stand_up_alert_repository.dart`, `lib/background_task_handler.dart`, `lib/data/services/notification_service.dart`, `lib/data/services/background_task_service.dart`*
+
+**FR-STA-01 · Screen**
+- Opened from the standing-person icon on Home (FR-HOME-07). The screen is titled "Stand-up alert" and has a back arrow.
+- A spinner is shown while the settings load.
+
+**FR-STA-02 · On/off toggle**
+- A large ringed circle shows a standing-person icon and "Off" or "On". When off, its inside has the light gradient; when on, it's navy with light content.
+- Below it, a hint reads "Tap to turn stand-up alerts on" or "Tap to turn stand-up alerts off".
+- Tapping the circle turns the alert on or off. Taps while a permission dialog is open are ignored.
+
+**FR-STA-03 · Notification permission**
+- Turning the alert on first asks for permission to show notifications. On Android 13 and later the system dialog appears (unless the user already answered it); on older versions the app only checks whether its notifications are turned on.
+- If notifications aren't allowed, the alert stays off and the screen shows "Notifications are blocked. Allow them for this app in your phone's settings." until the alert is turned on.
+
+**FR-STA-04 · Active window**
+- Under "Active between", two fields show the window's start ("From", default 08:00) and end ("Until", default 17:00) as `HH:mm`, always in 24-hour format (the time picker follows the phone's 12- or 24-hour setting).
+- Tapping a field opens the system time picker. The new time is saved right away.
+- The start must be before the end. A time that would break this is rejected with the message "The start time must be before the end time.", and both times stay as they were. A window therefore can't span midnight.
+- Changing the window doesn't reschedule anything: it applies from the next check (FR-STA-06).
+
+**FR-STA-05 · Interval**
+- Under "Remind me every", five chips offer 15 min, 20 min, 30 min, 45 min and 1 hour. Exactly one is selected (shown dark). The default is 15 min.
+- Tapping a chip selects it and saves it right away.
+- While the alert is on, a new interval restarts the schedule: the next check comes one new interval later.
+
+**FR-STA-06 · Reminder**
+- While the alert is on, Android runs a check about once per interval, starting one interval after the alert was turned on. Android decides the exact moment (KL-16).
+- If the device's local time is inside the active window (from the start, included, up to the end, excluded), the check shows a notification titled "Time to stand up!" with the text "You have been sitting for a while. Stand up and move around." Outside the window it shows nothing.
+- The notification uses the "Stand-up alerts" channel at high importance, so it can appear as a pop-up. A new reminder replaces the previous one. Tapping it opens the app.
+
+**FR-STA-07 · Keeps running**
+- The alert keeps running while the app is closed and after the device restarts, until the user turns it off.
+- Whether the alert is on isn't stored by the app: the screen shows "On" when Android still has the check scheduled.
+- No check runs while the battery is low (NFR-PWR-02).
+
 ## 8. Data and persistence
 
 All data is stored on the device with `shared_preferences`. A choice is stored as its option's stable `id` or as its value in ml, never as its position in the list (see [ARCHITECTURE.md › Domain models](ARCHITECTURE.md#domain-models)).
@@ -277,11 +325,17 @@ All data is stored on the device with `shared_preferences`. A choice is stored a
 | `water_volume_ml` | Selected volume in ml | Any value that isn't a listed volume → 200 ml |
 | `water_intake_ml` | Today's total in ml | `0` |
 | `water_intake_date` | Date of that total (`yyyy-MM-dd`) | `""` → treated as another day, so the intake resets to 0 |
+| `stand_up_interval_minutes` | Stand-up interval in minutes | Any value that isn't a listed interval → 15 minutes |
+| `stand_up_start_time` | Start of the stand-up window (`HH:mm`) | `""` or not a valid time → 08:00 |
+| `stand_up_end_time` | End of the stand-up window (`HH:mm`) | `""` or not a valid time → 17:00 |
+
+Whether the stand-up alert is on isn't one of these keys: Android's WorkManager keeps the scheduled check in its own on-device storage, and the app asks it whether the check is scheduled.
 
 Fallback behaviour:
 
 - If reading the user preferences fails, or a stored avatar, duration or sound id matches no option, **all** user preferences (name, avatar, duration, sound and water goal) fall back to the defaults of FR-APP-02 for that launch. Stored values aren't overwritten until the user changes them (KL-09).
 - If reading the water data fails, the intake is 0 ml, the date is empty and the selected volume is 200 ml.
+- If reading the stand-up settings fails, or the stored window's start isn't before its end, the interval is 15 minutes and the window is 08:00 to 17:00.
 - Save failures are logged. The change still applies in memory while the app runs.
 
 ## 9. Non-functional requirements
@@ -289,7 +343,7 @@ Fallback behaviour:
 ### Privacy (NFR-PRIV)
 
 - **NFR-PRIV-01** All data stays on the device. The app has no account, backend, analytics, ads or crash reporting, and sends no data anywhere.
-- **NFR-PRIV-02** The release build requests only the `VIBRATE` permission. It doesn't request `INTERNET`: only the debug and profile builds do, for development tooling.
+- **NFR-PRIV-02** The release build requests `VIBRATE`, `POST_NOTIFICATIONS` (stand-up reminders; asked at runtime on Android 13 and later) and the permissions Android WorkManager adds for the stand-up check: `RECEIVE_BOOT_COMPLETED` (resume after a restart), `WAKE_LOCK`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SHORT_SERVICE` and `ACCESS_NETWORK_STATE`. It doesn't request `INTERNET`: only the debug and profile builds do, for development tooling.
 
 ### Offline (NFR-OFF)
 
@@ -300,6 +354,7 @@ Fallback behaviour:
 - **NFR-REL-01** A storage failure never blocks the app. On a read error the app falls back to defaults (section 8) and stays usable. Errors are logged through `LoggingService`.
 - **NFR-REL-02** An audio failure never blocks a session. If a sound can't be loaded or played, the session runs silently. Errors are logged.
 - **NFR-REL-03** Water intake is saved right after every + or −, so it survives the app being closed.
+- **NFR-REL-04** A notification or background-task failure never blocks the app. Errors are logged through `LoggingService`, and the app stays usable.
 
 ### Responsiveness (NFR-PERF)
 
@@ -310,15 +365,17 @@ Fallback behaviour:
 
 - **NFR-A11Y-01** The Water intake screen has screen-reader labels: the circle reads "Water intake N% of daily goal", the buttons read "Add {volume}" and "Remove {volume}", and the chips announce their selected state. The drop icon on Home has the tooltip "Water intake".
 - **NFR-A11Y-02** The water animation respects the system setting to remove animations.
+- **NFR-A11Y-03** The Stand-up alert screen has screen-reader labels: the circle is announced as the toggle button "Stand-up alert" with its on/off state, the time fields read e.g. "From 08:00", and the interval chips announce their selected state. The standing-person icon on Home has the tooltip "Stand-up alert".
 
 ### Layout (NFR-LAY)
 
-- **NFR-LAY-01** Home, Meditation session and Water intake adapt to orientation: content is stacked in portrait and side by side in landscape. Circular elements scale to the available space.
+- **NFR-LAY-01** Home, Meditation session, Water intake and Stand-up alert adapt to orientation: content is stacked in portrait and side by side in landscape. Circular elements scale to the available space. In landscape, the Stand-up alert settings scroll when they don't fit.
 - **NFR-LAY-02** User settings and Pick an avatar scroll when their content doesn't fit.
 
 ### Power (NFR-PWR)
 
 - **NFR-PWR-01** The screen is kept awake only while the session screen is open (FR-SES-06).
+- **NFR-PWR-02** The stand-up check runs only while the alert is on, about once per interval, and never while the battery is low. Each check only reads two settings and, inside the window, shows one notification.
 
 ## 10. Known limitations
 
@@ -337,7 +394,11 @@ These are gaps in the current behaviour. They're listed here so the requirements
 | KL-09 | One invalid stored preference resets all user preferences, including the name, to defaults for that launch. Storage errors are only logged, and the user isn't told. | Section 8, NFR-REL-01 |
 | KL-10 | No onboarding asks for a name, so with an empty name Home reads "Welcome ". | FR-APP-02, FR-HOME-01 |
 | KL-11 | Durations are fixed (5–60 minutes in 5-minute steps): there's no custom duration and no interval bells. | FR-HOME-02 |
-| KL-12 | There are no reminders or notifications for meditating or drinking water. | FR-SES, FR-WAT |
-| KL-13 | Screen-reader labels exist only on the Water intake screen. For example, the play buttons on Home and in the session have no accessible label. | NFR-A11Y-01 |
+| KL-12 | There are no reminders or notifications for meditating or drinking water (only for standing up, FR-STA). | FR-SES, FR-WAT |
+| KL-13 | Screen-reader labels exist only on the Water intake and Stand-up alert screens. For example, the play buttons on Home and in the session have no accessible label. | NFR-A11Y-01 |
 | KL-14 | The app is English only and has a light theme only (no dark mode). | Section 5 |
-| KL-15 | Android only: the repository contains an iOS project, but iOS isn't supported or distributed. | Section 5 |
+| KL-15 | Android only: the repository contains an iOS project, but iOS isn't supported or distributed. The stand-up alert isn't set up for iOS at all (no background fetch or notification permission). | Section 5, FR-STA |
+| KL-16 | Stand-up reminders aren't exact. Android's WorkManager runs the check at most once per interval (never more often than every 15 minutes), and Android can delay it (Doze, battery optimisation, app standby), skips it while the battery is low, and stops it when the user force-stops the app, until the app is opened again. | FR-STA-06, FR-STA-07 |
+| KL-17 | The active window can't span midnight, and there's no choice of weekdays: reminders also come at weekends. | FR-STA-04 |
+| KL-18 | When notifications are refused, the screen only shows a hint, with no button to open the system settings. When notifications are turned off later in the system settings, the screen still shows "On" while no reminder appears. Scheduling errors are only logged. | FR-STA-03, FR-STA-07 |
+| KL-19 | The reminder uses the app's launcher icon as its small notification icon, which Android shows as a plain circle in the status bar and notification. | FR-STA-06 |

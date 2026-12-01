@@ -22,6 +22,8 @@ Widget  ──▶  ViewModel  ──▶  Repository  ──▶  Service  ──�
 | Audio playback | `just_audio` |
 | Keep the screen awake during a session | `keep_screen_on` (wrapped in `ScreenWakeService`) |
 | End-of-session vibration | `vibration` (wrapped in `VibrationService`) |
+| Stand-up alert notifications | `flutter_local_notifications` (wrapped in `NotificationService`) |
+| Periodic background tasks | `workmanager`, i.e. Android WorkManager (wrapped in `BackgroundTaskService`) |
 | Logging | `logger` (wrapped in `LoggingService`) |
 | Auto-sizing text | `auto_size_text` (declared in `pubspec.yaml`, not used in `lib/` yet) |
 | Launcher icons | `flutter_launcher_icons` |
@@ -34,10 +36,11 @@ Import widgets from `package:material_ui/material_ui.dart`, never from `package:
 
 ```
 lib/
-├── main.dart                  # Providers, theme and named routes
+├── main.dart                  # Background-task setup, providers, theme and named routes
+├── background_task_handler.dart # callbackDispatcher: entry point of the background isolate
 ├── data/
-│   ├── services/              # Thin wrappers around plugins (SharedPrefsService, AudioService, ScreenWakeService, …)
-│   └── repositories/          # State + persistence (UserPreferences, WaterIntakeRepository, MeditationSessionRepository)
+│   ├── services/              # Thin wrappers around plugins (SharedPrefsService, AudioService, NotificationService, …)
+│   └── repositories/          # State + persistence (UserPreferences, WaterIntakeRepository, StandUpAlertRepository, MeditationSessionRepository)
 ├── domain/
 │   └── models/                # Enums describing the app's options (Avatar, MeditationDuration, WaterGoal, …)
 └── ui/
@@ -61,6 +64,7 @@ screenshots/                   # Images used in the README. Not bundled.
 | `home/` | `HomeScreen` | `/home` (also `home:`) | `HomeViewModel` | `UserPreferences` |
 | `meditation_session/` | `MeditationSessionScreen` | `/meditation-session` | `MeditationSessionViewModel` | `UserPreferences`, `MeditationSessionRepository` |
 | `water_intake/` | `WaterIntakeScreen` | `/water-intake` | `WaterIntakeViewModel` | `UserPreferences`, `WaterIntakeRepository` |
+| `stand_up_alert/` | `StandUpAlertScreen` | `/stand-up-alert` | `StandUpAlertViewModel` | `StandUpAlertRepository` |
 | `user_settings/` | `UserSettingsScreen` | `/user-settings` | `UserSettingsViewModel` | `UserPreferences` |
 | `pick_avatar/` | `PickAvatarScreen` | `/pick-avatar` | `PickAvatarViewModel` | `UserPreferences` |
 
@@ -68,7 +72,7 @@ screenshots/                   # Images used in the README. Not bundled.
 
 ### Services
 
-**Services** (`lib/data/services`) wrap a plugin and nothing more: no state, no business rules. Every call is wrapped in a `try`/`catch` that logs through `LoggingService`. `SharedPrefsService` then rethrows, so the repository can fall back to defaults. The device services (`AudioService`, `ScreenWakeService` and `VibrationService`) carry on silently instead, so a device feature that fails never blocks a session. Storage keys live in `SharedPrefsService` as `static const` strings in `UPPER_SNAKE_CASE`.
+**Services** (`lib/data/services`) wrap a plugin and nothing more: no state, no business rules. Every call is wrapped in a `try`/`catch` that logs through `LoggingService`. `SharedPrefsService` then rethrows, so the repository can fall back to defaults. The device services (`AudioService`, `ScreenWakeService`, `VibrationService`, `NotificationService` and `BackgroundTaskService`) carry on silently instead, so a device feature that fails never blocks a session or the app. Storage keys live in `SharedPrefsService` as `static const` strings in `UPPER_SNAKE_CASE`.
 
 | Service | Wraps | Notes |
 |---|---|---|
@@ -76,6 +80,8 @@ screenshots/                   # Images used in the README. Not bundled.
 | `AudioService` | `just_audio` | Loads a bundled asset and loops it (`LoopMode.all`). One instance per session. |
 | `ScreenWakeService` | `keep_screen_on` | `turnOn()` keeps the screen awake, `turnOff()` restores the normal timeout. |
 | `VibrationService` | `vibration` | `vibrate(pattern)` does nothing on a device without a vibrator. |
+| `NotificationService` | `flutter_local_notifications` | Initializes the plugin on first use. `requestPermission()` asks for `POST_NOTIFICATIONS` (Android 13+) and returns `false` on refusal or error; only call it from the foreground. `show(...)` creates the channel on first use. |
+| `BackgroundTaskService` | `workmanager` | `initialize(callbackDispatcher)`, `executeTask(handler)` (inside the background isolate), `registerPeriodicTask(name, frequency)` (only while the battery isn't low), `cancel(name)` and `isScheduled(name)`. |
 | `LoggingService` | `logger` | `t`/`d`/`i`/`w`/`e`/`f` levels. Logs nothing in release builds (`kReleaseMode`). |
 
 ### Repositories
@@ -87,6 +93,7 @@ MultiProvider(
   providers: [
     ChangeNotifierProvider(create: (_) => UserPreferences()),
     ChangeNotifierProvider(create: (_) => WaterIntakeRepository()),
+    ChangeNotifierProvider(create: (_) => StandUpAlertRepository()),
   ],
   child: MaterialApp(...),
 )
@@ -96,11 +103,12 @@ MultiProvider(
 |---|---|---|
 | `UserPreferences` | Name, avatar, meditation duration and sound, daily water goal | `NAME_KEY`, `AVATAR_KEY`, `DURATION_KEY`, `SOUND_KEY`, `WATER_GOAL_KEY` |
 | `WaterIntakeRepository` | Today's intake, the date it belongs to, the selected volume. Resets the intake when the date is no longer today (`refreshDay()`). | `WATER_INTAKE_KEY`, `WATER_INTAKE_DATE_KEY`, `WATER_VOLUME_KEY` |
+| `StandUpAlertRepository` | The stand-up alert: interval, active time window (stored as `HH:mm`) and whether it is on. "On" isn't stored: it is whether the background task is scheduled (`isScheduled`). `enable()` asks for notification permission and schedules the periodic task, `disable()` cancels it, and changing the interval while on schedules it again. Holds the static `handleBackgroundTask()` that the background isolate runs (see [Background tasks](#background-tasks)). | `STAND_UP_INTERVAL_KEY`, `STAND_UP_START_KEY`, `STAND_UP_END_KEY` |
 | `MeditationSessionRepository` | The device side of one session: plays its sound, keeps the screen awake and vibrates at the end (`open()`, `play()`, `pause()`, `stop()`, `signalEnd()`, `close()`). Skips the audio for the "None" sound. | None |
 
 `MeditationSessionRepository` is **session-scoped**: `MeditationSessionScreen` creates one per session and passes it to the view model, which closes it in `dispose()`. That way a session that is still closing can never stop the next one's sound. It holds no state the UI watches, so it isn't a `ChangeNotifier`.
 
-Every repository takes its dependencies as optional constructor parameters, so tests can inject fakes: `UserPreferences` and `WaterIntakeRepository` take a `prefsService` (and `WaterIntakeRepository` a `now` clock), and `MeditationSessionRepository` takes its three services. A repository can also expose a `ready` future that completes once loading is done (see `WaterIntakeRepository`).
+Every repository takes its dependencies as optional constructor parameters, so tests can inject fakes: `UserPreferences` and `WaterIntakeRepository` take a `prefsService` (and `WaterIntakeRepository` a `now` clock), `StandUpAlertRepository` takes a `prefsService`, `notificationService` and `backgroundTaskService`, and `MeditationSessionRepository` takes its three services. A repository can also expose a `ready` future that completes once loading is done (see `WaterIntakeRepository`).
 
 ### Domain models
 
@@ -113,6 +121,9 @@ Every repository takes its dependencies as optional constructor parameters, so t
 | `MeditationSound` | `id` | `id: 0` (None, `audioPath: null`) |
 | `WaterGoal` | `ml` | `WaterGoal.defaultGoal` (2000 ml) via `fromMl()` |
 | `WaterVolume` | `ml` | `WaterVolume.defaultVolume` (200 ml) via `fromMl()` |
+| `StandUpInterval` | `minutes` | `StandUpInterval.defaultInterval` (15 minutes) via `fromMinutes()` |
+
+A time of day is stored as an `HH:mm` string (see `StandUpAlertRepository.timeKey()`), not as minutes: `0` would be both "missing" and midnight, while `''` can only mean "missing".
 
 ### View models
 
@@ -154,10 +165,22 @@ Navigation uses **named routes**. Each screen has a `static const String routeNa
 
 The app's `home` is a `Consumer<UserPreferences>` that shows `WaitingScreen` until `prefsLoaded` is true, then `HomeScreen`.
 
+## Background tasks
+
+The stand-up alert runs as a periodic Android WorkManager task, through `BackgroundTaskService`:
+
+- `main()` calls `WidgetsFlutterBinding.ensureInitialized()` and `BackgroundTaskService().initialize(callbackDispatcher)` before `runApp`.
+- `callbackDispatcher` (`lib/background_task_handler.dart`) is a top-level function marked `@pragma('vm:entry-point')`. It runs in a **separate isolate that doesn't run `main()`**: there are no providers, no repository instances and no UI. It may only use services and static repository code, and it dispatches on the task name to the repository that owns the task (e.g. `StandUpAlertRepository.taskName` → `StandUpAlertRepository.handleBackgroundTask()`).
+- **Never request a permission in the background isolate**: it has no activity, and the request throws. Ask from the foreground, as `StandUpAlertRepository.enable()` does.
+- Whatever the task needs is read from `shared_preferences` when it fires, so a setting it reads (such as the active window) changes without rescheduling. Settings that change the schedule itself (the interval) cancel the task and register it again.
+- WorkManager decides when a periodic task runs: at least 15 minutes apart, delayed by Doze and battery optimisation, and (as configured) not while the battery is low.
+
+Android build requirements: `flutter_local_notifications` needs core library desugaring and the `androidx.window` dependencies in `android/app/build.gradle.kts`. `android/gradle.properties` sets `android.builtInKotlin=false`, which needs `workmanager` 0.10.6 or later, so its Android plugin applies the Kotlin Gradle plugin itself. The build warns about that until the plugin moves to built-in Kotlin.
+
 ## Design system
 
 - **Colors** come only from `AppColors` (`lib/ui/core/theme/app_colors.dart`). The font is **Nunito**, set in `AppTheme`.
-- **Reusable widgets** live in `lib/ui/core/ui`: `RoundedButton`, `CustomDropdownMenu`, `CustomTextField`, `AvatarView`, `SelectedBadge`, `WaterIntakeView` (drawn by `WaterPainter`), `WaterVolumeChip` and `WaitingScreen`. Reuse them before creating something new.
+- **Reusable widgets** live in `lib/ui/core/ui`: `RoundedButton`, `CustomDropdownMenu`, `CustomTextField`, `AvatarView`, `SelectedBadge`, `WaterIntakeView` (drawn by `WaterPainter`), `SelectableChip` (water volumes, stand-up intervals), `ToggleCircleButton` (large on/off circle; navy inside when on), `TimeField` (pill showing a time; the screen opens the time picker) and `WaitingScreen`. Reuse them before creating something new.
 - **The signature look** is a light green (`tertiary`) outer ring or pill around an inner shape with a 1 px `primary` border and a `quaternary` → `tertiary` → `primary` gradient. Navy (`onPrimary`) is used for text and icons on the lavender (`primary`) background.
 
 | `AppColors` | Hex | Used for |
@@ -199,10 +222,13 @@ flutter run -d chrome
 | `test/ui/water_intake/water_intake_view_model_test.dart` | Goal from preferences, progress above 1, notifications |
 | `test/ui/pick_avatar/pick_avatar_view_model_test.dart` | Selecting and saving an avatar, notifying only on change |
 | `test/ui/core/water_intake_view_test.dart` | Rendering, semantics label, animation to a new level, `percentageFor` |
+| `test/data/repositories/stand_up_alert_repository_test.dart` | Defaults and fallbacks, turning on and off with and without notification permission, rescheduling on an interval change, window validation, `timeKey`/`parseTime`/`isWithinWindow`, the background task inside and outside the window |
+| `test/ui/stand_up_alert/stand_up_alert_view_model_test.dart` | Labels, toggling, refused permission, ignoring a second tap, window validation, notifying |
+| `test/ui/core/toggle_circle_button_test.dart` | Label, tap, semantics (button with toggled state), small sizes |
 
 Patterns used in the tests:
 - Fake the storage with `SharedPreferences.setMockInitialValues({...})` in `setUp`, using the keys from `SharedPrefsService`, or inject a fake `prefsService` (see `user_preferences_test.dart`).
-- Fake the device services with the fakes in `test/data/services/fake_device_services.dart`. They record their calls instead of playing sound, keeping the screen on or vibrating.
+- Fake the device services with the fakes in `test/data/services/fake_device_services.dart`. They record their calls instead of playing sound, keeping the screen on, vibrating, showing notifications or scheduling tasks. Set `FakeNotificationService.permissionGranted` to simulate a refused permission, and read `FakeBackgroundTaskService.scheduled` for the scheduled tasks.
 - Wait for loading before asserting: `await repository.ready`, or loop until `userPreferences.prefsLoaded` is true.
 - Inject a fixed clock (`now: () => DateTime(...)`) to test date-dependent behaviour.
 - Test timers with `testWidgets`, which runs on fake time, so `await tester.pump(const Duration(seconds: 3))` moves a timer forward without waiting (see `meditation_session_view_model_test.dart`).

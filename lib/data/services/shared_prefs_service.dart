@@ -12,6 +12,9 @@ class SharedPrefsService {
   static const WATER_VOLUME_KEY = 'water_volume_ml';
   static const WATER_INTAKE_KEY = 'water_intake_ml';
   static const WATER_INTAKE_DATE_KEY = 'water_intake_date';
+  static const STAND_UP_INTERVAL_KEY = 'stand_up_interval_minutes';
+  static const STAND_UP_START_KEY = 'stand_up_start_time';
+  static const STAND_UP_END_KEY = 'stand_up_end_time';
   final _loggingService = LoggingService();
   late SharedPreferences _prefs;
 
