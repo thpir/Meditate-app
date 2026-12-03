@@ -9,6 +9,7 @@ import 'package:meditate_app/ui/core/theme/app_colors.dart';
 import 'package:meditate_app/ui/core/ui/avatar_view.dart';
 import 'package:meditate_app/ui/core/ui/custom_dropdown_menu.dart';
 import 'package:meditate_app/ui/core/ui/custom_text_field.dart';
+import 'package:meditate_app/ui/core/ui/notification_badge.dart';
 import 'package:meditate_app/ui/core/ui/rounded_button.dart';
 import 'package:meditate_app/ui/core/ui/selectable_chip.dart';
 import 'package:meditate_app/ui/core/ui/selected_badge.dart';
@@ -117,6 +118,34 @@ final List<WidgetbookNode> components = [
             hintText: context.knobs.string(
               label: 'Hint',
               initialValue: 'Enter your name',
+            ),
+          ),
+        ),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'NotificationBadge',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'App bar icon (alert on)',
+        builder: (context) => IconButton(
+          tooltip: 'Water intake',
+          onPressed: () {},
+          icon: NotificationBadge(
+            visible: context.knobs.boolean(
+              label: 'Visible',
+              initialValue: true,
+            ),
+            size: context.knobs.double.slider(
+              label: 'Size',
+              initialValue: 6,
+              min: 4,
+              max: 12,
+            ),
+            child: const Icon(
+              Icons.water_drop_outlined,
+              color: AppColors.onPrimary,
             ),
           ),
         ),

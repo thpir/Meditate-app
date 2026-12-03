@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
+import 'package:meditate_app/data/repositories/stand_up_alert_repository.dart';
 import 'package:meditate_app/data/repositories/user_preferences.dart';
+import 'package:meditate_app/data/repositories/water_alert_repository.dart';
 import 'package:meditate_app/domain/models/meditation_duration.dart';
 import 'package:meditate_app/domain/models/meditation_sound.dart';
 import 'package:meditate_app/ui/core/theme/app_colors.dart';
 import 'package:meditate_app/ui/core/ui/avatar_view.dart';
 import 'package:meditate_app/ui/core/ui/custom_dropdown_menu.dart';
+import 'package:meditate_app/ui/core/ui/notification_badge.dart';
 import 'package:meditate_app/ui/core/ui/rounded_button.dart';
 import 'package:meditate_app/ui/home/view_model/home_view_model.dart';
 import 'package:meditate_app/ui/meditation_session/widgets/meditation_session_screen.dart';
@@ -22,106 +24,120 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final userPrefs = Provider.of<UserPreferences>(context, listen: false);
+    final standUpAlert = Provider.of<StandUpAlertRepository>(
+      context,
+      listen: false,
+    );
+    final waterAlert = Provider.of<WaterAlertRepository>(
+      context,
+      listen: false,
+    );
     return ChangeNotifierProvider(
-      create: (_) => HomeViewModel(userPrefs),
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark.copyWith(
-          statusBarColor: AppColors.primary,
-        ),
-        child: Scaffold(
+      create: (_) => HomeViewModel(userPrefs, standUpAlert, waterAlert),
+      child: Scaffold(
+        backgroundColor: AppColors.primary,
+        appBar: AppBar(
           backgroundColor: AppColors.primary,
-          extendBodyBehindAppBar: true,
-          body: SafeArea(
-            left: true,
-            right: true,
-            bottom: true,
-            top: true,
-            child: Stack(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(32.0),
-                  child: OrientationBuilder(
-                    builder: (context, orientation) {
-                      if (orientation == Orientation.portrait) {
-                        return const Column(
-                          children: [
-                            Expanded(child: Header()),
-                            SizedBox(height: 32),
-                            Expanded(child: Actions()),
-                          ],
-                        );
-                      } else {
-                        return const Row(
-                          children: [
-                            Expanded(child: Header()),
-                            SizedBox(height: 32),
-                            Expanded(child: Actions()),
-                          ],
-                        );
-                      }
-                    },
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      30,
-                    ), // Adjust the radius as needed
-                  ),
-                  color: AppColors.menuBackground,
-                  icon: const Icon(Icons.menu, color: AppColors.onPrimary),
-                  // Each menu item's value is the route of the screen it opens.
-                  onSelected:
-                      (routeName) => Navigator.pushNamed(context, routeName),
-                  itemBuilder:
-                      (context) => const [
-                        PopupMenuItem(
-                          value: UserSettingsScreen.routeName,
-                          child: Text('User settings'),
-                        ),
-                        PopupMenuItem(
-                          value: PickAvatarScreen.routeName,
-                          child: Text('Pick an avatar'),
-                        ),
-                      ],
-                ),
-                Align(
-                  alignment: Alignment.topRight,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+          elevation: 0,
+          leading: const HomeMenuButton(),
+          actions: const [HomeShortcuts()],
+        ),
+        body: SafeArea(
+          // The app bar already keeps the content below the status bar.
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(32.0),
+            child: OrientationBuilder(
+              builder: (context, orientation) {
+                if (orientation == Orientation.portrait) {
+                  return const Column(
                     children: [
-                      IconButton(
-                        icon: const Icon(
-                          Icons.accessibility_new_rounded,
-                          color: AppColors.onPrimary,
-                        ),
-                        tooltip: 'Stand-up alert',
-                        onPressed:
-                            () => Navigator.pushNamed(
-                              context,
-                              StandUpAlertScreen.routeName,
-                            ),
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.water_drop_outlined,
-                          color: AppColors.onPrimary,
-                        ),
-                        tooltip: 'Water intake',
-                        onPressed:
-                            () => Navigator.pushNamed(
-                              context,
-                              WaterIntakeScreen.routeName,
-                            ),
-                      ),
+                      Expanded(child: Header()),
+                      SizedBox(height: 32),
+                      Expanded(child: Actions()),
                     ],
-                  ),
-                ),
-              ],
+                  );
+                } else {
+                  return const Row(
+                    children: [
+                      Expanded(child: Header()),
+                      SizedBox(width: 32),
+                      Expanded(child: Actions()),
+                    ],
+                  );
+                }
+              },
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The shortcut icons at the end of the Home app bar. An icon shows a
+/// notification badge while the alert behind it is on.
+class HomeShortcuts extends StatelessWidget {
+  const HomeShortcuts({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final viewModel = context.watch<HomeViewModel>();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          icon: NotificationBadge(
+            visible: viewModel.standUpAlertOn,
+            child: const Icon(
+              Icons.accessibility_new_rounded,
+              color: AppColors.onPrimary,
+            ),
+          ),
+          tooltip: viewModel.standUpTooltip,
+          onPressed:
+              () => Navigator.pushNamed(context, StandUpAlertScreen.routeName),
+        ),
+        IconButton(
+          icon: NotificationBadge(
+            visible: viewModel.waterAlertOn,
+            child: const Icon(
+              Icons.water_drop_outlined,
+              color: AppColors.onPrimary,
+            ),
+          ),
+          tooltip: viewModel.waterIntakeTooltip,
+          onPressed:
+              () => Navigator.pushNamed(context, WaterIntakeScreen.routeName),
+        ),
+      ],
+    );
+  }
+}
+
+/// The menu at the start of the Home app bar. Each item opens a screen.
+class HomeMenuButton extends StatelessWidget {
+  const HomeMenuButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+      color: AppColors.menuBackground,
+      icon: const Icon(Icons.menu, color: AppColors.onPrimary),
+      // Each menu item's value is the route of the screen it opens.
+      onSelected: (routeName) => Navigator.pushNamed(context, routeName),
+      itemBuilder:
+          (context) => const [
+            PopupMenuItem(
+              value: UserSettingsScreen.routeName,
+              child: Text('User settings'),
+            ),
+            PopupMenuItem(
+              value: PickAvatarScreen.routeName,
+              child: Text('Pick an avatar'),
+            ),
+          ],
     );
   }
 }

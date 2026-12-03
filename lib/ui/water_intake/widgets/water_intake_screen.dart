@@ -7,6 +7,7 @@ import 'package:meditate_app/ui/core/theme/app_colors.dart';
 import 'package:meditate_app/ui/core/ui/rounded_button.dart';
 import 'package:meditate_app/ui/core/ui/selectable_chip.dart';
 import 'package:meditate_app/ui/core/ui/water_intake_view.dart';
+import 'package:meditate_app/ui/water_alert/widgets/water_alert_screen.dart';
 import 'package:meditate_app/ui/water_intake/view_model/water_intake_view_model.dart';
 import 'package:provider/provider.dart';
 
@@ -42,6 +43,18 @@ class WaterIntakeScreen extends StatelessWidget {
             color: AppColors.onPrimary,
             onPressed: () => Navigator.of(context).pop(),
           ),
+          actions: [
+            IconButton(
+              icon: const Icon(
+                Icons.notifications_none_rounded,
+                color: AppColors.onPrimary,
+              ),
+              tooltip: 'Water alert',
+              onPressed:
+                  () =>
+                      Navigator.pushNamed(context, WaterAlertScreen.routeName),
+            ),
+          ],
         ),
         body: const WaterIntakeBody(),
       ),

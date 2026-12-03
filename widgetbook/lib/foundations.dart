@@ -31,6 +31,8 @@ class _Palette extends StatelessWidget {
     ('quaternary', AppColors.quaternary),
     ('onPrimary', AppColors.onPrimary),
     ('menuBackground', AppColors.menuBackground),
+    ('error', AppColors.error),
+    ('onError', AppColors.onError),
   ];
 
   static String _hex(Color color) =>

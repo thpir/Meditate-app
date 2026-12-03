@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keeps the notification sounds in release builds: resource shrinking would
+     remove them, because only the notification plugin refers to them by name. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/water_drop" />

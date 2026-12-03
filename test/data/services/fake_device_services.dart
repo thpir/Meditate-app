@@ -58,7 +58,10 @@ class FakeNotificationService implements NotificationService {
   /// What [requestPermission] returns.
   var permissionGranted = true;
   var permissionRequests = 0;
-  final shown = <({int id, String channelId, String title, String body})>[];
+  final shown =
+      <
+        ({int id, String channelId, String title, String body, String? sound})
+      >[];
 
   @override
   Future<bool> requestPermission() async {
@@ -74,8 +77,14 @@ class FakeNotificationService implements NotificationService {
     required String channelDescription,
     required String title,
     required String body,
-  }) async =>
-      shown.add((id: id, channelId: channelId, title: title, body: body));
+    String? sound,
+  }) async => shown.add((
+    id: id,
+    channelId: channelId,
+    title: title,
+    body: body,
+    sound: sound,
+  ));
 }
 
 /// Keeps the scheduled tasks in memory instead of scheduling them.

@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meditate_app/data/repositories/stand_up_alert_repository.dart';
+import 'package:meditate_app/data/repositories/water_alert_repository.dart';
 import 'package:meditate_app/domain/models/stand_up_interval.dart';
-import 'package:meditate_app/ui/stand_up_alert/view_model/stand_up_alert_view_model.dart';
+import 'package:meditate_app/domain/models/water_alert_interval.dart';
+import 'package:meditate_app/ui/periodic_alert/view_model/periodic_alert_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/services/fake_device_services.dart';
@@ -12,7 +14,7 @@ void main() {
 
   late FakeNotificationService notifications;
   late StandUpAlertRepository repository;
-  late StandUpAlertViewModel viewModel;
+  late PeriodicAlertViewModel viewModel;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -22,7 +24,10 @@ void main() {
       backgroundTaskService: FakeBackgroundTaskService(),
     );
     await repository.ready;
-    viewModel = StandUpAlertViewModel(repository);
+    viewModel = PeriodicAlertViewModel(
+      repository,
+      alertName: 'stand-up alerts',
+    );
   });
 
   tearDown(() => viewModel.dispose());
@@ -95,5 +100,26 @@ void main() {
     await repository.selectInterval(StandUpInterval.minutes20);
     await repository.setEndTime(const TimeOfDay(hour: 18, minute: 0));
     expect(notified, greaterThanOrEqualTo(2));
+  });
+
+  test('uses the alert name and options of the repository', () async {
+    final waterRepository = WaterAlertRepository(
+      notificationService: notifications,
+      backgroundTaskService: FakeBackgroundTaskService(),
+    );
+    await waterRepository.ready;
+    final waterViewModel = PeriodicAlertViewModel(
+      waterRepository,
+      alertName: 'water alerts',
+    );
+    addTearDown(waterViewModel.dispose);
+
+    expect(waterViewModel.hintLabel, 'Tap to turn water alerts on');
+    expect(waterViewModel.endLabel, '20:00');
+    expect(waterViewModel.intervals, WaterAlertInterval.values);
+    expect(waterViewModel.selectedInterval, WaterAlertInterval.hour1);
+
+    await waterViewModel.toggleButtonPressed();
+    expect(waterViewModel.hintLabel, 'Tap to turn water alerts off');
   });
 }

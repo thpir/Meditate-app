@@ -15,6 +15,9 @@ class SharedPrefsService {
   static const STAND_UP_INTERVAL_KEY = 'stand_up_interval_minutes';
   static const STAND_UP_START_KEY = 'stand_up_start_time';
   static const STAND_UP_END_KEY = 'stand_up_end_time';
+  static const WATER_ALERT_INTERVAL_KEY = 'water_alert_interval_minutes';
+  static const WATER_ALERT_START_KEY = 'water_alert_start_time';
+  static const WATER_ALERT_END_KEY = 'water_alert_end_time';
   final _loggingService = LoggingService();
   late SharedPreferences _prefs;
 

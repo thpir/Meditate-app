@@ -1,6 +1,10 @@
 # Changelog
 
-## Next release
+## 0.5.0+7
+
+- Gave the home screen an app bar for the menu, stand-up alert and water intake icons, so the content no longer slides under them, and added the missing gap between the avatar and the controls in landscape.
+- Added a water alert, opened from the bell icon on the Water intake screen, that reminds you to drink water with a water-drop sound during the hours you choose and stops once today's goal is reached; it shares its code with the stand-up alert.
+- Added a small red dot to the stand-up alert and water intake icons on Home while the stand-up or water alert is on.
 
 ## 0.4.0+6
 

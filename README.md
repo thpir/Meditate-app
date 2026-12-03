@@ -8,7 +8,7 @@ A simple meditation app built with Flutter, created to experiment with UI design
 ## Screens
 
 ### Home
-Set your meditation duration and background sound, then start a session. In the top-right corner, the standing-person icon opens the stand-up alert and the drop icon opens the water tracker.
+Set your meditation duration and background sound, then start a session. In the top-right corner, the standing-person icon opens the stand-up alert and the drop icon opens the water tracker. A small red dot on an icon shows that its alert is on.
 
 <img src="screenshots/home.png" alt="Home Screen" width="300"/>
 
@@ -18,12 +18,15 @@ A countdown timer with audio playback and a vibration notification when the sess
 <img src="screenshots/session.png" alt="Session Screen" width="300"/>
 
 ### Water Intake
-Track how much water you drink today: pick an amount, tap + or − and watch the water rise toward your daily goal. The count resets automatically every day.
+Track how much water you drink today: pick an amount, tap + or − and watch the water rise toward your daily goal. The count resets automatically every day. The bell icon in the top-right corner opens the water alert.
 
 <img src="screenshots/water_intake.png" alt="Water Intake Screen" width="300"/>
 
 ### Stand-Up Alert
 Get a reminder to stand up every 15, 20, 30 or 45 minutes or every hour, only during the hours you choose. Tap the circle to turn the alert on or off.
+
+### Water Alert
+Get a reminder with a soft water-drop sound to drink water every 30 or 45 minutes, every hour, every 1.5 hours or every 2 hours, only during the hours you choose. Once you've reached your daily goal, the reminders stop until the next day.
 
 ### Settings
 Customize your display name and set your daily water goal.

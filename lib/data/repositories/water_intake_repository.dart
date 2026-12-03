@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:meditate_app/data/services/logging_service.dart';
 import 'package:meditate_app/data/services/shared_prefs_service.dart';
+import 'package:meditate_app/domain/models/water_goal.dart';
 import 'package:meditate_app/domain/models/water_volume.dart';
 
 /// Keeps track of today's water intake.
@@ -42,6 +43,30 @@ class WaterIntakeRepository extends ChangeNotifier {
       '${date.year.toString().padLeft(4, '0')}-'
       '${date.month.toString().padLeft(2, '0')}-'
       '${date.day.toString().padLeft(2, '0')}';
+
+  /// Whether the intake stored for [now]'s date has reached the stored daily
+  /// goal. An intake stored for another day counts as 0 ml, as after a reset.
+  ///
+  /// Reads storage directly, so the background isolate (which has no
+  /// repository instances) can use it. Errors are passed on to the caller.
+  static Future<bool> isGoalReached(
+    SharedPrefsService prefsService,
+    DateTime now,
+  ) async {
+    final intakeDate = await prefsService.getString(
+      SharedPrefsService.WATER_INTAKE_DATE_KEY,
+    );
+    if (intakeDate != dateKey(now)) {
+      return false;
+    }
+    final intakeMl = await prefsService.getInt(
+      SharedPrefsService.WATER_INTAKE_KEY,
+    );
+    final goal = WaterGoal.fromMl(
+      await prefsService.getInt(SharedPrefsService.WATER_GOAL_KEY),
+    );
+    return intakeMl >= goal.ml;
+  }
 
   Future<void> _load() async {
     _loggingService.d('Loading water intake from SharedPreferences');

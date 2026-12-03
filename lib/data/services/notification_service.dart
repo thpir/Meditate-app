@@ -40,6 +40,12 @@ class NotificationService {
 
   /// Shows a notification right away on the channel [channelId], which is
   /// created the first time it is used.
+  ///
+  /// [sound] is the name of an Android raw resource (a file in
+  /// `android/app/src/main/res/raw/`, without its extension) to play instead
+  /// of the default notification sound. Since Android 8 the sound belongs to
+  /// the channel and is fixed when the channel is created: a channel keeps
+  /// its first sound, so a new sound needs a new [channelId].
   Future<void> show({
     required int id,
     required String channelId,
@@ -47,6 +53,7 @@ class NotificationService {
     required String channelDescription,
     required String title,
     required String body,
+    String? sound,
   }) async {
     try {
       await _initialize();
@@ -62,6 +69,10 @@ class NotificationService {
             channelDescription: channelDescription,
             importance: Importance.max,
             priority: Priority.high,
+            sound:
+                sound == null
+                    ? null
+                    : RawResourceAndroidNotificationSound(sound),
           ),
         ),
       );

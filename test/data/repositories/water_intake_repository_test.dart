@@ -118,4 +118,62 @@ void main() {
   test('dateKey formats as yyyy-MM-dd', () {
     expect(WaterIntakeRepository.dateKey(DateTime(2026, 3, 7)), '2026-03-07');
   });
+
+  group('isGoalReached', () {
+    Future<bool> goalReached(Map<String, Object> stored) {
+      SharedPreferences.setMockInitialValues(stored);
+      return WaterIntakeRepository.isGoalReached(SharedPrefsService(), now);
+    }
+
+    test('is false below the default goal of 2000 ml', () async {
+      expect(
+        await goalReached({
+          SharedPrefsService.WATER_INTAKE_DATE_KEY: '2026-11-23',
+          SharedPrefsService.WATER_INTAKE_KEY: 1950,
+        }),
+        isFalse,
+      );
+    });
+
+    test('is true at and above the goal', () async {
+      for (final ml in [2000, 2500]) {
+        expect(
+          await goalReached({
+            SharedPrefsService.WATER_INTAKE_DATE_KEY: '2026-11-23',
+            SharedPrefsService.WATER_INTAKE_KEY: ml,
+          }),
+          isTrue,
+        );
+      }
+    });
+
+    test('is false for an intake from another day', () async {
+      expect(
+        await goalReached({
+          SharedPrefsService.WATER_INTAKE_DATE_KEY: '2026-11-22',
+          SharedPrefsService.WATER_INTAKE_KEY: 4000,
+        }),
+        isFalse,
+      );
+    });
+
+    test('is false when nothing is stored', () async {
+      expect(await goalReached({}), isFalse);
+    });
+
+    test('uses the stored goal', () async {
+      final stored = {
+        SharedPrefsService.WATER_INTAKE_DATE_KEY: '2026-11-23',
+        SharedPrefsService.WATER_INTAKE_KEY: 1250,
+      };
+      expect(
+        await goalReached({...stored, SharedPrefsService.WATER_GOAL_KEY: 1250}),
+        isTrue,
+      );
+      expect(
+        await goalReached({...stored, SharedPrefsService.WATER_GOAL_KEY: 1500}),
+        isFalse,
+      );
+    });
+  });
 }

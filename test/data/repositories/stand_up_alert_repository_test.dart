@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:meditate_app/data/repositories/periodic_alert_repository.dart';
 import 'package:meditate_app/data/repositories/stand_up_alert_repository.dart';
 import 'package:meditate_app/data/services/shared_prefs_service.dart';
 import 'package:meditate_app/domain/models/stand_up_interval.dart';
+import 'package:meditate_app/domain/models/water_alert_interval.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/fake_device_services.dart';
@@ -34,6 +36,7 @@ void main() {
       final repository = await createRepository();
       expect(repository.loaded, isTrue);
       expect(repository.enabled, isFalse);
+      expect(repository.intervals, StandUpInterval.values);
       expect(repository.interval, StandUpInterval.minutes15);
       expect(repository.startTime, const TimeOfDay(hour: 8, minute: 0));
       expect(repository.endTime, const TimeOfDay(hour: 17, minute: 0));
@@ -65,8 +68,11 @@ void main() {
       });
       final repository = await createRepository();
       expect(repository.interval, StandUpInterval.defaultInterval);
-      expect(repository.startTime, StandUpAlertRepository.defaultStartTime);
-      expect(repository.endTime, StandUpAlertRepository.defaultEndTime);
+      expect(
+        repository.startTime,
+        StandUpAlertRepository.config.defaultStartTime,
+      );
+      expect(repository.endTime, StandUpAlertRepository.config.defaultEndTime);
     });
 
     test(
@@ -77,8 +83,14 @@ void main() {
           SharedPrefsService.STAND_UP_END_KEY: '09:00',
         });
         final repository = await createRepository();
-        expect(repository.startTime, StandUpAlertRepository.defaultStartTime);
-        expect(repository.endTime, StandUpAlertRepository.defaultEndTime);
+        expect(
+          repository.startTime,
+          StandUpAlertRepository.config.defaultStartTime,
+        );
+        expect(
+          repository.endTime,
+          StandUpAlertRepository.config.defaultEndTime,
+        );
       },
     );
   });
@@ -151,6 +163,15 @@ void main() {
       expect(repository.interval, StandUpInterval.hour1);
       expect((await createRepository()).interval, StandUpInterval.hour1);
     });
+
+    test('ignores an interval of another alert', () async {
+      final repository = await createRepository();
+      var notified = 0;
+      repository.addListener(() => notified++);
+      await repository.selectInterval(WaterAlertInterval.hours2);
+      expect(repository.interval, StandUpInterval.defaultInterval);
+      expect(notified, 0);
+    });
   });
 
   group('active window', () {
@@ -187,8 +208,11 @@ void main() {
         await repository.setEndTime(const TimeOfDay(hour: 8, minute: 0)),
         isFalse,
       );
-      expect(repository.startTime, StandUpAlertRepository.defaultStartTime);
-      expect(repository.endTime, StandUpAlertRepository.defaultEndTime);
+      expect(
+        repository.startTime,
+        StandUpAlertRepository.config.defaultStartTime,
+      );
+      expect(repository.endTime, StandUpAlertRepository.config.defaultEndTime);
     });
 
     test('changing the window does not reschedule the task', () async {
@@ -203,7 +227,7 @@ void main() {
   group('helpers', () {
     test('timeKey pads hours and minutes', () {
       expect(
-        StandUpAlertRepository.timeKey(const TimeOfDay(hour: 7, minute: 5)),
+        PeriodicAlertRepository.timeKey(const TimeOfDay(hour: 7, minute: 5)),
         '07:05',
       );
     });
@@ -211,21 +235,21 @@ void main() {
     test('parseTime reads HH:mm and falls back otherwise', () {
       const fallback = TimeOfDay(hour: 1, minute: 2);
       expect(
-        StandUpAlertRepository.parseTime('00:00', fallback),
+        PeriodicAlertRepository.parseTime('00:00', fallback),
         const TimeOfDay(hour: 0, minute: 0),
       );
       expect(
-        StandUpAlertRepository.parseTime('23:59', fallback),
+        PeriodicAlertRepository.parseTime('23:59', fallback),
         const TimeOfDay(hour: 23, minute: 59),
       );
       for (final invalid in ['', '24:00', '12:60', '12', 'ab:cd', '1:2:3']) {
-        expect(StandUpAlertRepository.parseTime(invalid, fallback), fallback);
+        expect(PeriodicAlertRepository.parseTime(invalid, fallback), fallback);
       }
     });
 
     test('isWithinWindow includes the start and excludes the end', () {
       bool within(int hour, int minute) =>
-          StandUpAlertRepository.isWithinWindow(
+          PeriodicAlertRepository.isWithinWindow(
             start: const TimeOfDay(hour: 8, minute: 0),
             end: const TimeOfDay(hour: 17, minute: 0),
             now: DateTime(2026, 12, 1, hour, minute),
@@ -249,6 +273,8 @@ void main() {
       expect(notifications.shown, hasLength(1));
       expect(notifications.shown.single.channelId, 'stand_up_channel');
       expect(notifications.shown.single.title, 'Time to stand up!');
+      // The default notification sound.
+      expect(notifications.shown.single.sound, isNull);
     });
 
     test('shows nothing outside the window', () async {
