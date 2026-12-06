@@ -1,0 +1,35 @@
+name: zen_ui
+description: "Zen, the design system of the Meditate app: design tokens, the theme and the reusable components."
+version: 0.2.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+# Only Flutter and material_ui: this package never depends on the app, so it
+# can't use its models, repositories or texts.
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.11.1
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  # Bundles the Material icons font in this package's own tests (goldens).
+  uses-material-design: true
+
+  # Registered as `packages/zen_ui/Nunito` in the apps that use this package.
+  # Refer to it through ZenTypography or ZenTheme, never by name.
+  fonts:
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/nunito_regular.ttf
+        - asset: assets/fonts/nunito_italic.ttf
+          style: italic
+        - asset: assets/fonts/nunito_bold.ttf
+          weight: 700

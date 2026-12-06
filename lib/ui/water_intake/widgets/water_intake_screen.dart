@@ -3,13 +3,11 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:meditate_app/data/repositories/user_preferences.dart';
 import 'package:meditate_app/data/repositories/water_intake_repository.dart';
-import 'package:meditate_app/ui/core/theme/app_colors.dart';
-import 'package:meditate_app/ui/core/ui/rounded_button.dart';
-import 'package:meditate_app/ui/core/ui/selectable_chip.dart';
-import 'package:meditate_app/ui/core/ui/water_intake_view.dart';
 import 'package:meditate_app/ui/water_alert/widgets/water_alert_screen.dart';
 import 'package:meditate_app/ui/water_intake/view_model/water_intake_view_model.dart';
+import 'package:meditate_app/ui/water_intake/widgets/water_intake_view.dart';
 import 'package:provider/provider.dart';
+import 'package:zen_ui/zen_ui.dart';
 
 class WaterIntakeScreen extends StatelessWidget {
   static const routeName = '/water-intake';
@@ -25,30 +23,11 @@ class WaterIntakeScreen extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (_) => WaterIntakeViewModel(userPrefs, waterIntake),
       child: Scaffold(
-        backgroundColor: AppColors.primary,
-        extendBodyBehindAppBar: false,
-        appBar: AppBar(
-          backgroundColor: AppColors.primary,
-          elevation: 0,
-          title: const Text(
-            'Water intake',
-            style: TextStyle(
-              color: AppColors.onPrimary,
-              fontSize: 24,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded),
-            color: AppColors.onPrimary,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
+        appBar: ZenAppBar(
+          title: 'Water intake',
           actions: [
-            IconButton(
-              icon: const Icon(
-                Icons.notifications_none_rounded,
-                color: AppColors.onPrimary,
-              ),
+            ZenIconButton(
+              icon: Icons.notifications_none_rounded,
               tooltip: 'Water alert',
               onPressed:
                   () =>
@@ -68,14 +47,12 @@ class WaterIntakeBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!context.select<WaterIntakeViewModel, bool>((vm) => vm.loaded)) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.onPrimary),
-      );
+      return const Center(child: ZenSpinner());
     }
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.all(32.0),
+        padding: const EdgeInsets.all(ZenSpacing.screenPadding),
         child: OrientationBuilder(
           builder: (context, orientation) {
             if (orientation == Orientation.portrait) {
@@ -85,7 +62,7 @@ class WaterIntakeBody extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Flexible(child: WaterIntakeHeader()),
-                  SizedBox(height: 32),
+                  SizedBox(height: ZenSpacing.mainGap),
                   WaterIntakeControls(),
                 ],
               );
@@ -93,7 +70,7 @@ class WaterIntakeBody extends StatelessWidget {
             return const Row(
               children: [
                 Expanded(child: Center(child: WaterIntakeHeader())),
-                SizedBox(width: 32),
+                SizedBox(width: ZenSpacing.mainGap),
                 Expanded(child: Center(child: WaterIntakeControls())),
               ],
             );
@@ -127,14 +104,10 @@ class WaterIntakeHeader extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: ZenSpacing.sectionGap),
         Text(
           viewModel.amountLabel,
-          style: const TextStyle(
-            fontSize: 28,
-            color: AppColors.onPrimary,
-            fontWeight: FontWeight.w600,
-          ),
+          style: ZenTheme.of(context).typography.display,
         ),
       ],
     );
@@ -154,47 +127,33 @@ class WaterIntakeControls extends StatelessWidget {
       children: [
         Wrap(
           alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
+          spacing: ZenSpacing.chipGap,
+          runSpacing: ZenSpacing.chipRunSpacing,
           children: [
             for (final volume in viewModel.volumes)
-              SelectableChip(
+              ZenChip(
                 label: volume.label,
                 selected: volume == viewModel.selectedVolume,
                 onTap: () => viewModel.selectVolume(volume),
               ),
           ],
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: ZenSpacing.mainGap),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Semantics(
-              button: true,
-              label: 'Remove ${viewModel.selectedVolume.label}',
-              child: RoundedButton(
-                size: _buttonSize,
-                buttonAction: viewModel.subtractButtonPressed,
-                child: const Icon(
-                  Icons.remove_rounded,
-                  color: AppColors.onPrimary,
-                  size: 32,
-                ),
-              ),
+            ZenRoundButton(
+              size: _buttonSize,
+              icon: Icons.remove_rounded,
+              semanticLabel: 'Remove ${viewModel.selectedVolume.label}',
+              onTap: viewModel.subtractButtonPressed,
             ),
-            const SizedBox(width: 48),
-            Semantics(
-              button: true,
-              label: 'Add ${viewModel.selectedVolume.label}',
-              child: RoundedButton(
-                size: _buttonSize,
-                buttonAction: viewModel.addButtonPressed,
-                child: const Icon(
-                  Icons.add_rounded,
-                  color: AppColors.onPrimary,
-                  size: 32,
-                ),
-              ),
+            const SizedBox(width: ZenSpacing.buttonPairGap),
+            ZenRoundButton(
+              size: _buttonSize,
+              icon: Icons.add_rounded,
+              semanticLabel: 'Add ${viewModel.selectedVolume.label}',
+              onTap: viewModel.addButtonPressed,
             ),
           ],
         ),

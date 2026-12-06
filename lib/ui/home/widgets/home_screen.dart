@@ -1,14 +1,11 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:meditate_app/data/repositories/stand_up_alert_repository.dart';
 import 'package:meditate_app/data/repositories/user_preferences.dart';
 import 'package:meditate_app/data/repositories/water_alert_repository.dart';
 import 'package:meditate_app/domain/models/meditation_duration.dart';
 import 'package:meditate_app/domain/models/meditation_sound.dart';
-import 'package:meditate_app/ui/core/theme/app_colors.dart';
-import 'package:meditate_app/ui/core/ui/avatar_view.dart';
-import 'package:meditate_app/ui/core/ui/custom_dropdown_menu.dart';
-import 'package:meditate_app/ui/core/ui/notification_badge.dart';
-import 'package:meditate_app/ui/core/ui/rounded_button.dart';
 import 'package:meditate_app/ui/home/view_model/home_view_model.dart';
 import 'package:meditate_app/ui/meditation_session/widgets/meditation_session_screen.dart';
 import 'package:meditate_app/ui/pick_avatar/widgets/pick_avatar_screen.dart';
@@ -16,6 +13,7 @@ import 'package:meditate_app/ui/stand_up_alert/widgets/stand_up_alert_screen.dar
 import 'package:meditate_app/ui/user_settings/widgets/user_settings_screen.dart';
 import 'package:meditate_app/ui/water_intake/widgets/water_intake_screen.dart';
 import 'package:provider/provider.dart';
+import 'package:zen_ui/zen_ui.dart';
 
 class HomeScreen extends StatelessWidget {
   static const routeName = '/home';
@@ -35,25 +33,22 @@ class HomeScreen extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (_) => HomeViewModel(userPrefs, standUpAlert, waterAlert),
       child: Scaffold(
-        backgroundColor: AppColors.primary,
-        appBar: AppBar(
-          backgroundColor: AppColors.primary,
-          elevation: 0,
-          leading: const HomeMenuButton(),
-          actions: const [HomeShortcuts()],
+        appBar: const ZenAppBar(
+          leading: HomeMenuButton(),
+          actions: [HomeShortcuts()],
         ),
         body: SafeArea(
           // The app bar already keeps the content below the status bar.
           top: false,
           child: Padding(
-            padding: const EdgeInsets.all(32.0),
+            padding: const EdgeInsets.all(ZenSpacing.screenPadding),
             child: OrientationBuilder(
               builder: (context, orientation) {
                 if (orientation == Orientation.portrait) {
                   return const Column(
                     children: [
                       Expanded(child: Header()),
-                      SizedBox(height: 32),
+                      SizedBox(height: ZenSpacing.mainGap),
                       Expanded(child: Actions()),
                     ],
                   );
@@ -61,7 +56,7 @@ class HomeScreen extends StatelessWidget {
                   return const Row(
                     children: [
                       Expanded(child: Header()),
-                      SizedBox(width: 32),
+                      SizedBox(width: ZenSpacing.mainGap),
                       Expanded(child: Actions()),
                     ],
                   );
@@ -86,27 +81,17 @@ class HomeShortcuts extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          icon: NotificationBadge(
-            visible: viewModel.standUpAlertOn,
-            child: const Icon(
-              Icons.accessibility_new_rounded,
-              color: AppColors.onPrimary,
-            ),
-          ),
+        ZenIconButton(
+          icon: Icons.accessibility_new_rounded,
           tooltip: viewModel.standUpTooltip,
+          badgeVisible: viewModel.standUpAlertOn,
           onPressed:
               () => Navigator.pushNamed(context, StandUpAlertScreen.routeName),
         ),
-        IconButton(
-          icon: NotificationBadge(
-            visible: viewModel.waterAlertOn,
-            child: const Icon(
-              Icons.water_drop_outlined,
-              color: AppColors.onPrimary,
-            ),
-          ),
+        ZenIconButton(
+          icon: Icons.water_drop_outlined,
           tooltip: viewModel.waterIntakeTooltip,
+          badgeVisible: viewModel.waterAlertOn,
           onPressed:
               () => Navigator.pushNamed(context, WaterIntakeScreen.routeName),
         ),
@@ -122,9 +107,7 @@ class HomeMenuButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-      color: AppColors.menuBackground,
-      icon: const Icon(Icons.menu, color: AppColors.onPrimary),
+      icon: Icon(Icons.menu, color: ZenTheme.of(context).colors.ink),
       // Each menu item's value is the route of the screen it opens.
       onSelected: (routeName) => Navigator.pushNamed(context, routeName),
       itemBuilder:
@@ -147,33 +130,25 @@ class Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final viewModel = context.watch<HomeViewModel>();
     return Column(
       children: [
         Expanded(
           child: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              final height = constraints.maxHeight;
-              final size = width > height ? height : width;
-              return Hero(
-                tag: 'avatar',
-                child: AvatarView(
-                  size: size,
-                  imagePath:
-                      context.watch<HomeViewModel>().selectedAvatar.imagePath,
+            builder:
+                (context, constraints) => Hero(
+                  tag: 'avatar',
+                  child: ZenAvatar(
+                    size: min(constraints.maxWidth, constraints.maxHeight),
+                    image: AssetImage(viewModel.selectedAvatar.imagePath),
+                  ),
                 ),
-              );
-            },
           ),
         ),
-        const SizedBox(height: 30),
+        const SizedBox(height: ZenSpacing.sectionGap),
         Text(
-          'Welcome ${context.watch<HomeViewModel>().name}',
-          style: const TextStyle(
-            fontSize: 28,
-            color: AppColors.onPrimary,
-            fontWeight: FontWeight.w600,
-          ),
+          'Welcome ${viewModel.name}',
+          style: ZenTheme.of(context).typography.display,
         ),
       ],
     );
@@ -181,69 +156,64 @@ class Header extends StatelessWidget {
 }
 
 class Actions extends StatelessWidget {
+  /// The duration and sound dropdowns and the play button never grow taller
+  /// than this, so they stay together on tall screens.
+  static const double _maxHeight = 350;
+
   const Actions({super.key});
-
-  List<DropdownMenuEntry> getDurationDropdownMenuEntries() {
-    return MeditationDuration.values
-        .map(
-          (duration) =>
-              DropdownMenuEntry(label: duration.name, value: duration),
-        )
-        .toList();
-  }
-
-  List<DropdownMenuEntry> getSoundDropdownMenuEntries() {
-    return MeditationSound.values
-        .map((sound) => DropdownMenuEntry(label: sound.name, value: sound))
-        .toList();
-  }
 
   @override
   Widget build(BuildContext context) {
+    final viewModel = context.watch<HomeViewModel>();
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 350),
+      constraints: const BoxConstraints(maxHeight: _maxHeight),
       child: Column(
         children: [
-          CustomDropdownMenu(
-            items: getDurationDropdownMenuEntries(),
-            initialSelection: context.watch<HomeViewModel>().selectedDuration,
+          ZenDropdown<MeditationDuration>(
+            entries: [
+              for (final duration in MeditationDuration.values)
+                DropdownMenuEntry(label: duration.name, value: duration),
+            ],
+            initialSelection: viewModel.selectedDuration,
             leadingIcon: Icons.timer_outlined,
-            newValueSelected: (newValue) {
-              context.read<HomeViewModel>().selectedDuration = newValue;
+            onSelected: (duration) {
+              if (duration != null) {
+                context.read<HomeViewModel>().selectedDuration = duration;
+              }
             },
           ),
-          const SizedBox(height: 20),
-          CustomDropdownMenu(
-            items: getSoundDropdownMenuEntries(),
-            initialSelection: context.watch<HomeViewModel>().selectedSound,
+          const SizedBox(height: ZenSpacing.stackGap),
+          ZenDropdown<MeditationSound>(
+            entries: [
+              for (final sound in MeditationSound.values)
+                DropdownMenuEntry(label: sound.name, value: sound),
+            ],
+            initialSelection: viewModel.selectedSound,
             leadingIcon: Icons.music_note_rounded,
-            newValueSelected: (newValue) {
-              context.read<HomeViewModel>().selectedSound = newValue;
+            onSelected: (sound) {
+              if (sound != null) {
+                context.read<HomeViewModel>().selectedSound = sound;
+              }
             },
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: ZenSpacing.stackGap),
           Expanded(
             child: Align(
               alignment: Alignment.topCenter,
               child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final height = constraints.maxHeight;
-                  return RoundedButton(
-                    size: height,
-                    buttonAction:
-                        () => Navigator.pushNamed(
-                          context,
-                          MeditationSessionScreen.routeName,
-                          arguments:
-                              context.read<HomeViewModel>().sessionArguments,
-                        ),
-                    child: Icon(
-                      Icons.play_arrow_rounded,
-                      color: AppColors.onPrimary,
-                      size: height > 120 ? 40 : height * 0.3,
+                builder:
+                    (context, constraints) => ZenRoundButton(
+                      size: constraints.maxHeight,
+                      icon: Icons.play_arrow_rounded,
+                      semanticLabel: 'Start meditation',
+                      onTap:
+                          () => Navigator.pushNamed(
+                            context,
+                            MeditationSessionScreen.routeName,
+                            arguments:
+                                context.read<HomeViewModel>().sessionArguments,
+                          ),
                     ),
-                  );
-                },
               ),
             ),
           ),

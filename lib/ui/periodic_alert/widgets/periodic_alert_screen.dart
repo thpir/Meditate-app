@@ -2,12 +2,9 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:meditate_app/data/repositories/periodic_alert_repository.dart';
-import 'package:meditate_app/ui/core/theme/app_colors.dart';
-import 'package:meditate_app/ui/core/ui/selectable_chip.dart';
-import 'package:meditate_app/ui/core/ui/time_field.dart';
-import 'package:meditate_app/ui/core/ui/toggle_circle_button.dart';
 import 'package:meditate_app/ui/periodic_alert/view_model/periodic_alert_view_model.dart';
 import 'package:provider/provider.dart';
+import 'package:zen_ui/zen_ui.dart';
 
 /// The screen of a periodic alert: an on/off toggle, the active window and
 /// the interval chips. Each alert has its own screen with a route, which
@@ -37,27 +34,7 @@ class PeriodicAlertScreen extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (_) => PeriodicAlertViewModel(repository, alertName: alertName),
       child: Scaffold(
-        backgroundColor: AppColors.primary,
-        extendBodyBehindAppBar: false,
-        appBar: AppBar(
-          backgroundColor: AppColors.primary,
-          elevation: 0,
-          // Stay flat lavender when the settings scroll under it (landscape).
-          scrolledUnderElevation: 0,
-          title: Text(
-            title,
-            style: const TextStyle(
-              color: AppColors.onPrimary,
-              fontSize: 24,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded),
-            color: AppColors.onPrimary,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ),
+        appBar: ZenAppBar(title: title),
         body: PeriodicAlertBody(title: title, icon: icon),
       ),
     );
@@ -72,14 +49,12 @@ class PeriodicAlertBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!context.select<PeriodicAlertViewModel, bool>((vm) => vm.loaded)) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.onPrimary),
-      );
+      return const Center(child: ZenSpinner());
     }
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.all(32.0),
+        padding: const EdgeInsets.all(ZenSpacing.screenPadding),
         child: OrientationBuilder(
           builder: (context, orientation) {
             if (orientation == Orientation.portrait) {
@@ -90,7 +65,7 @@ class PeriodicAlertBody extends StatelessWidget {
                   Flexible(
                     child: PeriodicAlertHeader(title: title, icon: icon),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: ZenSpacing.mainGap),
                   const PeriodicAlertControls(),
                 ],
               );
@@ -102,7 +77,7 @@ class PeriodicAlertBody extends StatelessWidget {
                     child: PeriodicAlertHeader(title: title, icon: icon),
                   ),
                 ),
-                const SizedBox(width: 32),
+                const SizedBox(width: ZenSpacing.mainGap),
                 const Expanded(
                   child: Center(
                     child: SingleChildScrollView(
@@ -132,6 +107,7 @@ class PeriodicAlertHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<PeriodicAlertViewModel>();
+    final typography = ZenTheme.of(context).typography;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -141,7 +117,7 @@ class PeriodicAlertHeader extends StatelessWidget {
             aspectRatio: 1,
             child: LayoutBuilder(
               builder:
-                  (context, constraints) => ToggleCircleButton(
+                  (context, constraints) => ZenToggleCircle(
                     size: min(constraints.maxWidth, constraints.maxHeight),
                     active: viewModel.enabled,
                     icon: icon,
@@ -152,22 +128,18 @@ class PeriodicAlertHeader extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: ZenSpacing.sectionGap),
         Text(
           viewModel.hintLabel,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 18,
-            color: AppColors.onPrimary,
-            fontWeight: FontWeight.w600,
-          ),
+          style: typography.heading,
         ),
         if (viewModel.permissionDenied) ...[
-          const SizedBox(height: 8),
-          const Text(
+          const SizedBox(height: ZenSpacing.s8),
+          Text(
             "Notifications are blocked. Allow them for this app in your phone's settings.",
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: AppColors.onPrimary),
+            style: typography.note,
           ),
         ],
       ],
@@ -195,7 +167,6 @@ class PeriodicAlertControls extends StatelessWidget {
     if (!accepted && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          backgroundColor: AppColors.onPrimary,
           content: Text('The start time must be before the end time.'),
         ),
       );
@@ -206,17 +177,17 @@ class PeriodicAlertControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final viewModel = context.watch<PeriodicAlertViewModel>();
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 400),
+      constraints: const BoxConstraints(maxWidth: ZenSizes.maxContentWidth),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const PeriodicAlertSectionLabel('Active between'),
-          const SizedBox(height: 8),
+          const SizedBox(height: ZenSpacing.chipGap),
           Row(
             children: [
               Expanded(
-                child: TimeField(
+                child: ZenTimeField(
                   leadingIcon: Icons.wb_sunny_outlined,
                   caption: 'From',
                   value: viewModel.startLabel,
@@ -228,9 +199,9 @@ class PeriodicAlertControls extends StatelessWidget {
                       ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: ZenSpacing.pairGap),
               Expanded(
-                child: TimeField(
+                child: ZenTimeField(
                   leadingIcon: Icons.nights_stay_outlined,
                   caption: 'Until',
                   value: viewModel.endLabel,
@@ -244,16 +215,16 @@ class PeriodicAlertControls extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: ZenSpacing.sectionGap),
           const PeriodicAlertSectionLabel('Remind me every'),
-          const SizedBox(height: 8),
+          const SizedBox(height: ZenSpacing.chipGap),
           Wrap(
             alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
+            spacing: ZenSpacing.chipGap,
+            runSpacing: ZenSpacing.chipRunSpacing,
             children: [
               for (final interval in viewModel.intervals)
-                SelectableChip(
+                ZenChip(
                   label: interval.label,
                   selected: interval == viewModel.selectedInterval,
                   onTap: () => viewModel.intervalSelected(interval),
@@ -275,11 +246,7 @@ class PeriodicAlertSectionLabel extends StatelessWidget {
     return Text(
       text,
       textAlign: TextAlign.center,
-      style: const TextStyle(
-        fontSize: 18,
-        color: AppColors.onPrimary,
-        fontWeight: FontWeight.w600,
-      ),
+      style: ZenTheme.of(context).typography.heading,
     );
   }
 }

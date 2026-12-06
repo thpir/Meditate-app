@@ -54,6 +54,10 @@ class MeditationSessionViewModel extends ChangeNotifier {
 
   bool get isPlaying => _isPlaying;
 
+  /// The tooltip and screen-reader label of the play/pause button: what
+  /// tapping it does.
+  String get playButtonTooltip => _isPlaying ? 'Pause' : 'Play';
+
   void playButtonPressed() {
     if (_isPlaying) {
       _pauseSession();

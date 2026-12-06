@@ -31,8 +31,8 @@ class UserSettingsViewModel extends ChangeNotifier {
     name = value;
   }
 
-  void waterGoalSelected(dynamic value) {
-    if (value is WaterGoal) {
+  void waterGoalSelected(WaterGoal? value) {
+    if (value != null) {
       waterGoal = value;
     }
   }

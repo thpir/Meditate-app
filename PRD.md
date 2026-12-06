@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | **Product** | Meditate App |
-| **Product version** | 0.4.0+6 |
-| **Last updated** | 2026-12-03 |
+| **Product version** | 0.5.0+7 |
+| **Last updated** | 2026-12-06 |
 | **Owner** | thpir |
-| **Related documents** | [ARCHITECTURE.md](ARCHITECTURE.md) (code structure, conventions, design system) · [README.md](README.md) (overview, screens) · [CHANGELOG.md](CHANGELOG.md) (release history) |
+| **Related documents** | [ARCHITECTURE.md](ARCHITECTURE.md) (code structure, conventions) · [DESIGN.md](DESIGN.md) (design system) · [README.md](README.md) (overview, screens) · [CHANGELOG.md](CHANGELOG.md) (release history) |
 
 ## 1. About this document
 
@@ -15,7 +15,7 @@ This PRD records what the Meditate App does today and why. It is the reference f
 - **Readers:** the owner, and AI coding agents working on the codebase.
 - **Scope:** current behaviour only. Requirements describe the app *as it behaves*, rough edges included. Gaps are listed separately under [Known limitations](#10-known-limitations).
 - **IDs:** every item has a stable ID: `FR-<AREA>-<NN>` for functional requirements, `NFR-<CATEGORY>-<NN>` for non-functional requirements and `KL-<NN>` for known limitations. IDs are never renumbered or reused. A dropped requirement keeps its ID and is marked *Removed*.
-- **Out of scope:** code structure (MVVM, layers, naming) and the design system are documented in [ARCHITECTURE.md](ARCHITECTURE.md).
+- **Out of scope:** code structure (MVVM, layers, naming) is documented in [ARCHITECTURE.md](ARCHITECTURE.md), and the design system in [DESIGN.md](DESIGN.md).
 - **Keeping it current:** whenever app behaviour changes, update the affected requirements, the known limitations and the header above (see `CLAUDE.md`).
 
 ## 2. Product overview
@@ -285,7 +285,7 @@ When the elapsed time reaches the total duration:
 
 **FR-PRO-04 · Pick an avatar**
 - Opened from the Home menu ("Pick an avatar"). The screen is titled "Pick an avatar" and has a back arrow.
-- It shows all 12 illustrated avatars as circles in a scrollable grid. The selected avatar has a badge. (The avatars have internal names: Sofie, Luna, Maya, Zara, Leo, Kai, Ava, Ezra, Jax, Nova, Milo and Sage. These names aren't shown in the UI.)
+- It shows all 12 illustrated avatars as circles in a scrollable grid. The selected avatar has a badge. (The avatars have internal names: Sofie, Luna, Maya, Zara, Leo, Kai, Ava, Ezra, Jax, Nova, Milo and Sage. These names aren't shown in the UI, but a screen reader reads them, see NFR-A11Y-05.)
 - Tapping an avatar selects it and saves it right away. The badge moves to the tapped avatar immediately. The user stays on the screen.
 - The selected avatar is shown on Home and in the session screen.
 
@@ -432,6 +432,9 @@ Fallback behaviour:
 - **NFR-A11Y-02** The water animation respects the system setting to remove animations.
 - **NFR-A11Y-03** The Stand-up alert screen has screen-reader labels: the circle is announced as the toggle button "Stand-up alert" with its on/off state, the time fields read e.g. "From 08:00", and the interval chips announce their selected state. The standing-person icon on Home has the tooltip "Stand-up alert", or "Stand-up alert (on)" while the alert is on. The alert badge (FR-HOME-08) isn't announced separately: the tooltip carries the on state.
 - **NFR-A11Y-04** The Water alert screen has the same screen-reader labels as the Stand-up alert screen: the circle is announced as the toggle button "Water alert" with its on/off state, the time fields read e.g. "From 08:00", and the interval chips announce their selected state. The bell icon on Water intake has the tooltip "Water alert".
+- **NFR-A11Y-05** Home, the session, Pick an avatar and the back buttons have screen-reader labels: the play button on Home reads "Start meditation"; the play/pause button in the session reads "Pause" while the session runs and "Play" while it is paused (also shown as a tooltip on long press); every back arrow reads "Back"; on Pick an avatar, each avatar is a button named after the avatar (e.g. "Luna") that announces whether it is selected.
+- **NFR-A11Y-06** The app can be used with a keyboard or switch access: the chips, the round buttons, the alert toggles, the time fields and the avatars on Pick an avatar can be reached with Tab and activated with Enter or Space, next to the text field, dropdowns and icon buttons. The focused control shows a thicker, lavender inner border, also when it is selected or switched on.
+- **NFR-A11Y-07** The chips react to taps in an area 48 pixels tall, the minimum touch target size, while they look 45 pixels tall. The hint text in the name field has a contrast of at least 4.5:1 against the field.
 
 ### Layout (NFR-LAY)
 
@@ -462,7 +465,7 @@ These are gaps in the current behaviour. They're listed here so the requirements
 | KL-10 | No onboarding asks for a name, so with an empty name Home reads "Welcome ". | FR-APP-02, FR-HOME-01 |
 | KL-11 | Durations are fixed (5–60 minutes in 5-minute steps): there's no custom duration and no interval bells. | FR-HOME-02 |
 | KL-12 | There are no reminders or notifications for meditating (only for standing up, FR-STA, and drinking water, FR-WAL). | FR-SES |
-| KL-13 | Screen-reader labels exist only on the Water intake, Stand-up alert and Water alert screens. For example, the play buttons on Home and in the session have no accessible label. | NFR-A11Y-01 |
+| KL-13 | The dropdowns (duration and sound on Home, water goal in User settings) have no screen-reader label of their own: a screen reader reads only the selected value, not what the choice is for. | NFR-A11Y-01, NFR-A11Y-05 |
 | KL-14 | The app is English only and has a light theme only (no dark mode). | Section 5 |
 | KL-15 | Android only: the repository contains an iOS project, but iOS isn't supported or distributed. The stand-up and water alerts aren't set up for iOS at all (no background fetch, notification permission or notification sound). | Section 5, FR-STA, FR-WAL |
 | KL-16 | Stand-up and water reminders aren't exact. Android's WorkManager runs the check at most once per interval (never more often than every 15 minutes), and Android can delay it (Doze, battery optimisation, app standby), skips it while the battery is low, and stops it when the user force-stops the app, until the app is opened again. | FR-STA-06, FR-STA-07, FR-WAL-06, FR-WAL-09 |

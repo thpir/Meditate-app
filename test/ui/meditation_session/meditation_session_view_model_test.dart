@@ -88,6 +88,21 @@ void main() {
     await disposeViewModel(tester, viewModel);
   });
 
+  testWidgets('the play button is labelled with what it will do', (
+    tester,
+  ) async {
+    final viewModel = createViewModel();
+    await tester.pump();
+
+    expect(viewModel.playButtonTooltip, 'Pause');
+
+    viewModel.playButtonPressed();
+
+    expect(viewModel.playButtonTooltip, 'Play');
+
+    await disposeViewModel(tester, viewModel);
+  });
+
   testWidgets('notifies right away when playing starts', (tester) async {
     final viewModel = createViewModel();
     await tester.pump(const Duration(seconds: 2));

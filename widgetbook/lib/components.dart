@@ -5,201 +5,147 @@ import 'package:meditate_app/domain/models/meditation_sound.dart';
 import 'package:meditate_app/domain/models/stand_up_interval.dart';
 import 'package:meditate_app/domain/models/water_goal.dart';
 import 'package:meditate_app/domain/models/water_volume.dart';
-import 'package:meditate_app/ui/core/theme/app_colors.dart';
-import 'package:meditate_app/ui/core/ui/avatar_view.dart';
-import 'package:meditate_app/ui/core/ui/custom_dropdown_menu.dart';
-import 'package:meditate_app/ui/core/ui/custom_text_field.dart';
-import 'package:meditate_app/ui/core/ui/notification_badge.dart';
-import 'package:meditate_app/ui/core/ui/rounded_button.dart';
-import 'package:meditate_app/ui/core/ui/selectable_chip.dart';
-import 'package:meditate_app/ui/core/ui/selected_badge.dart';
-import 'package:meditate_app/ui/core/ui/time_field.dart';
-import 'package:meditate_app/ui/core/ui/toggle_circle_button.dart';
-import 'package:meditate_app/ui/core/ui/waiting_screen.dart';
-import 'package:meditate_app/ui/core/ui/water_intake_view.dart';
 import 'package:widgetbook/widgetbook.dart';
+import 'package:zen_ui/zen_ui.dart';
 
-/// The reusable widgets in `lib/ui/core/ui`.
+/// An avatar image of the app. Assets of a dependency live under its package.
+AssetImage _avatarImage(Avatar avatar) =>
+    AssetImage(avatar.imagePath, package: 'meditate_app');
+
+/// A component that fills its parent's width, laid out as on the screens.
+Widget _fullWidth(Widget child) => Padding(
+  padding: const EdgeInsets.all(ZenSpacing.s16),
+  child: ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: ZenSizes.maxContentWidth),
+    child: child,
+  ),
+);
+
+/// The components of the zen_ui package, in alphabetical order.
 final List<WidgetbookNode> components = [
   WidgetbookComponent(
-    name: 'AvatarView',
+    name: 'ZenAppBar',
     useCases: [
       WidgetbookUseCase(
         name: 'Default',
-        builder: (context) => AvatarView(
+        builder: (context) => Scaffold(
+          appBar: ZenAppBar(
+            title: context.knobs.string(
+              label: 'Title',
+              initialValue: 'Water intake',
+            ),
+            showBack: context.knobs.boolean(
+              label: 'Back button',
+              initialValue: true,
+            ),
+            actions: [
+              ZenIconButton(
+                icon: Icons.notifications_none_rounded,
+                tooltip: 'Water alert',
+                onPressed: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+      WidgetbookUseCase(
+        name: 'Home (menu and shortcuts)',
+        builder: (context) => Scaffold(
+          appBar: ZenAppBar(
+            leading: ZenIconButton(
+              icon: Icons.menu,
+              tooltip: 'Menu',
+              onPressed: () {},
+            ),
+            actions: [
+              ZenIconButton(
+                icon: Icons.accessibility_new_rounded,
+                tooltip: 'Stand-up alert (on)',
+                badgeVisible: true,
+                onPressed: () {},
+              ),
+              ZenIconButton(
+                icon: Icons.water_drop_outlined,
+                tooltip: 'Water intake',
+                onPressed: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ZenAvatar',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Default',
+        builder: (context) => ZenAvatar(
           size: context.knobs.double.slider(
             label: 'Size',
             initialValue: 300,
             min: 80,
             max: 500,
           ),
-          imagePath: context.knobs.object
-              .dropdown<Avatar>(
-                label: 'Avatar',
-                options: Avatar.values,
-                initialOption: Avatar.values[4],
-                labelBuilder: (avatar) => avatar.name,
-              )
-              .imagePath,
-        ),
-      ),
-      WidgetbookUseCase(
-        name: 'Selected (pick avatar)',
-        builder: (context) {
-          final size = context.knobs.double.slider(
-            label: 'Size',
-            initialValue: 160,
-            min: 80,
-            max: 300,
-          );
-          return SizedBox.square(
-            dimension: size,
-            child: Stack(
-              children: [
-                AvatarView(size: size, imagePath: Avatar.values[4].imagePath),
-                Align(
-                  alignment: Alignment.bottomRight,
-                  child: SelectedBadge(size: size / 4),
-                ),
-              ],
+          image: _avatarImage(
+            context.knobs.object.dropdown<Avatar>(
+              label: 'Avatar',
+              options: Avatar.values,
+              initialOption: Avatar.values[4],
+              labelBuilder: (avatar) => avatar.name,
             ),
-          );
-        },
-      ),
-    ],
-  ),
-  WidgetbookComponent(
-    name: 'CustomDropdownMenu',
-    useCases: [
-      WidgetbookUseCase(
-        name: 'Duration',
-        builder: (context) => CustomDropdownMenu(
-          items: [
-            for (final duration in MeditationDuration.values)
-              DropdownMenuEntry(label: duration.name, value: duration),
-          ],
-          initialSelection: MeditationDuration.values.first,
-          leadingIcon: Icons.timer_outlined,
-        ),
-      ),
-      WidgetbookUseCase(
-        name: 'Sound',
-        builder: (context) => CustomDropdownMenu(
-          items: [
-            for (final sound in MeditationSound.values)
-              DropdownMenuEntry(label: sound.name, value: sound),
-          ],
-          initialSelection: MeditationSound.values.first,
-          leadingIcon: Icons.music_note_rounded,
-        ),
-      ),
-      WidgetbookUseCase(
-        name: 'Water goal',
-        builder: (context) => CustomDropdownMenu(
-          items: [
-            for (final goal in WaterGoal.values)
-              DropdownMenuEntry(label: '${goal.name} per day', value: goal),
-          ],
-          initialSelection: WaterGoal.defaultGoal,
-          leadingIcon: Icons.water_drop_outlined,
-        ),
-      ),
-    ],
-  ),
-  WidgetbookComponent(
-    name: 'CustomTextField',
-    useCases: [
-      WidgetbookUseCase(
-        name: 'Name',
-        builder: (context) => Padding(
-          padding: const EdgeInsets.all(16),
-          child: CustomTextField(
-            leadingIcon: Icons.self_improvement_rounded,
-            hintText: context.knobs.string(
-              label: 'Hint',
-              initialValue: 'Enter your name',
-            ),
+          ),
+          selected: context.knobs.boolean(
+            label: 'Selected',
+            initialValue: false,
           ),
         ),
       ),
+      WidgetbookUseCase(
+        name: 'Avatar picker',
+        builder: (context) => const _AvatarPicker(),
+      ),
     ],
   ),
   WidgetbookComponent(
-    name: 'NotificationBadge',
+    name: 'ZenBackButton',
     useCases: [
       WidgetbookUseCase(
-        name: 'App bar icon (alert on)',
-        builder: (context) => IconButton(
-          tooltip: 'Water intake',
-          onPressed: () {},
-          icon: NotificationBadge(
-            visible: context.knobs.boolean(
-              label: 'Visible',
-              initialValue: true,
-            ),
-            size: context.knobs.double.slider(
-              label: 'Size',
-              initialValue: 6,
-              min: 4,
-              max: 12,
-            ),
-            child: const Icon(
-              Icons.water_drop_outlined,
-              color: AppColors.onPrimary,
-            ),
+        name: 'Default',
+        builder: (context) => ZenBackButton(onPressed: () {}),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ZenBadge',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Default',
+        builder: (context) => ZenBadge(
+          visible: context.knobs.boolean(label: 'Visible', initialValue: true),
+          size: context.knobs.double.slider(
+            label: 'Size',
+            initialValue: ZenSizes.badgeDot,
+            min: 4,
+            max: 12,
           ),
+          child: const Icon(Icons.water_drop_outlined),
         ),
       ),
     ],
   ),
   WidgetbookComponent(
-    name: 'RoundedButton',
+    name: 'ZenChip',
     useCases: [
       WidgetbookUseCase(
         name: 'Default',
-        builder: (context) {
-          final size = context.knobs.double.slider(
-            label: 'Size',
-            initialValue: 100,
-            min: 40,
-            max: 120,
-          );
-          final icon = context.knobs.object.dropdown<IconData>(
-            label: 'Icon',
-            options: const [
-              Icons.play_arrow_rounded,
-              Icons.pause,
-              Icons.add_rounded,
-              Icons.remove_rounded,
-            ],
-            labelBuilder: (icon) => switch (icon) {
-              Icons.play_arrow_rounded => 'Play',
-              Icons.pause => 'Pause',
-              Icons.add_rounded => 'Add',
-              _ => 'Remove',
-            },
-          );
-          return RoundedButton(
-            size: size,
-            buttonAction: () {},
-            child: Icon(
-              icon,
-              color: AppColors.onPrimary,
-              size: size > 120 ? 40 : size * 0.3,
-            ),
-          );
-        },
-      ),
-    ],
-  ),
-  WidgetbookComponent(
-    name: 'SelectableChip',
-    useCases: [
-      WidgetbookUseCase(
-        name: 'Default',
-        builder: (context) => SelectableChip(
+        builder: (context) => ZenChip(
           label: context.knobs.string(label: 'Label', initialValue: '200 ml'),
-          selected: context.knobs.boolean(label: 'Selected', initialValue: true),
+          selected: context.knobs.boolean(
+            label: 'Selected',
+            initialValue: true,
+          ),
+          enabled: context.knobs.boolean(label: 'Enabled', initialValue: true),
           onTap: () {},
         ),
       ),
@@ -214,11 +160,260 @@ final List<WidgetbookNode> components = [
     ],
   ),
   WidgetbookComponent(
-    name: 'SelectedBadge',
+    name: 'ZenDropdown',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Duration',
+        builder: (context) => ZenDropdown<MeditationDuration>(
+          entries: [
+            for (final duration in MeditationDuration.values)
+              DropdownMenuEntry(label: duration.name, value: duration),
+          ],
+          initialSelection: MeditationDuration.values.first,
+          leadingIcon: Icons.timer_outlined,
+          enabled: context.knobs.boolean(label: 'Enabled', initialValue: true),
+        ),
+      ),
+      WidgetbookUseCase(
+        name: 'Sound',
+        builder: (context) => ZenDropdown<MeditationSound>(
+          entries: [
+            for (final sound in MeditationSound.values)
+              DropdownMenuEntry(label: sound.name, value: sound),
+          ],
+          initialSelection: MeditationSound.values.first,
+          leadingIcon: Icons.music_note_rounded,
+        ),
+      ),
+      WidgetbookUseCase(
+        name: 'Water goal (full width)',
+        builder: (context) => _fullWidth(
+          ZenDropdown<WaterGoal>(
+            entries: [
+              for (final goal in WaterGoal.values)
+                DropdownMenuEntry(label: '${goal.name} per day', value: goal),
+            ],
+            initialSelection: WaterGoal.defaultGoal,
+            leadingIcon: Icons.water_drop_outlined,
+            expand: true,
+          ),
+        ),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ZenIconButton',
     useCases: [
       WidgetbookUseCase(
         name: 'Default',
-        builder: (context) => SelectedBadge(
+        builder: (context) => ZenIconButton(
+          icon: Icons.water_drop_outlined,
+          tooltip: 'Water intake',
+          badgeVisible: context.knobs.boolean(
+            label: 'Badge',
+            initialValue: false,
+          ),
+          onPressed: () {},
+        ),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ZenLoadingScreen',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Default',
+        builder: (context) => const ZenLoadingScreen(),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ZenPressable',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Building a control',
+        builder: (context) => ZenPressable(
+          enabled: context.knobs.boolean(label: 'Enabled', initialValue: true),
+          semanticLabel: 'Example control',
+          onTap: () {},
+          builder: (context, states) => ZenRingedPill(
+            pressed: states.pressed,
+            focused: states.focused,
+            padding: const EdgeInsets.symmetric(
+              horizontal: ZenSpacing.s16,
+              vertical: ZenSpacing.s8,
+            ),
+            child: Text(
+              'Press, or focus with Tab',
+              style: ZenTheme.of(context).typography.control,
+            ),
+          ),
+        ),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ZenProgressRing',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Session controls',
+        builder: (context) {
+          final typography = ZenTheme.of(context).typography;
+          return ZenProgressRing(
+            size: context.knobs.double.slider(
+              label: 'Size',
+              initialValue: 260,
+              min: 120,
+              max: 400,
+            ),
+            progress: context.knobs.double.slider(
+              label: 'Progress',
+              initialValue: 0.3,
+              min: 0,
+              max: 1,
+              divisions: 100,
+              precision: 2,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                ZenIconButton(
+                  icon: Icons.pause_rounded,
+                  tooltip: 'Pause',
+                  onPressed: () {},
+                ),
+                Text('01:30', style: typography.display),
+                Text('05:00', style: typography.control),
+              ],
+            ),
+          );
+        },
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ZenRingedCircle',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Default',
+        builder: (context) => ZenRingedCircle(
+          size: context.knobs.double.slider(
+            label: 'Size',
+            initialValue: 200,
+            min: 40,
+            max: 500,
+          ),
+          selected: context.knobs.boolean(
+            label: 'Selected',
+            initialValue: false,
+          ),
+          pressed: context.knobs.boolean(label: 'Pressed', initialValue: false),
+          focused: context.knobs.boolean(label: 'Focused', initialValue: false),
+        ),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ZenRingedPill',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Default',
+        builder: (context) {
+          final selected = context.knobs.boolean(
+            label: 'Selected',
+            initialValue: false,
+          );
+          final typography = ZenTheme.of(context).typography;
+          final colors = ZenTheme.of(context).colors;
+          return ZenRingedPill(
+            compact: context.knobs.boolean(
+              label: 'Compact',
+              initialValue: false,
+            ),
+            selected: selected,
+            pressed: context.knobs.boolean(
+              label: 'Pressed',
+              initialValue: false,
+            ),
+            focused: context.knobs.boolean(
+              label: 'Focused',
+              initialValue: false,
+            ),
+            error: context.knobs.boolean(label: 'Error', initialValue: false),
+            padding: const EdgeInsets.symmetric(
+              horizontal: ZenSpacing.s16,
+              vertical: ZenSpacing.s8,
+            ),
+            child: Text(
+              'Pill content',
+              style: typography.control.copyWith(
+                color: selected ? colors.onInk : colors.ink,
+              ),
+            ),
+          );
+        },
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ZenRoundButton',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Default',
+        builder: (context) => ZenRoundButton(
+          size: context.knobs.double.slider(
+            label: 'Size',
+            initialValue: 120,
+            min: 48,
+            max: 160,
+          ),
+          icon: context.knobs.object.dropdown<IconData>(
+            label: 'Icon',
+            options: const [
+              Icons.play_arrow_rounded,
+              Icons.add_rounded,
+              Icons.remove_rounded,
+            ],
+            labelBuilder: (icon) => switch (icon) {
+              Icons.play_arrow_rounded => 'Play',
+              Icons.add_rounded => 'Add',
+              _ => 'Remove',
+            },
+          ),
+          semanticLabel: 'Start meditation',
+          enabled: context.knobs.boolean(label: 'Enabled', initialValue: true),
+          onTap: () {},
+        ),
+      ),
+      WidgetbookUseCase(
+        name: 'Add and remove',
+        builder: (context) => Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ZenRoundButton(
+              size: 80,
+              icon: Icons.remove_rounded,
+              semanticLabel: 'Remove 200 ml',
+              onTap: () {},
+            ),
+            const SizedBox(width: ZenSpacing.buttonPairGap),
+            ZenRoundButton(
+              size: 80,
+              icon: Icons.add_rounded,
+              semanticLabel: 'Add 200 ml',
+              onTap: () {},
+            ),
+          ],
+        ),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ZenSelectedBadge',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Default',
+        builder: (context) => ZenSelectedBadge(
           size: context.knobs.double.slider(
             label: 'Size',
             initialValue: 40,
@@ -230,46 +425,33 @@ final List<WidgetbookNode> components = [
     ],
   ),
   WidgetbookComponent(
-    name: 'TimeField',
+    name: 'ZenSpinner',
     useCases: [
       WidgetbookUseCase(
-        name: 'Time window',
-        builder: (context) => Padding(
-          padding: const EdgeInsets.all(16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TimeField(
-                    leadingIcon: Icons.wb_sunny_outlined,
-                    caption: context.knobs.string(
-                      label: 'Start caption',
-                      initialValue: 'From',
-                    ),
-                    value: context.knobs.string(
-                      label: 'Start time',
-                      initialValue: '08:00',
-                    ),
-                    onTap: () {},
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TimeField(
-                    leadingIcon: Icons.nights_stay_outlined,
-                    caption: context.knobs.string(
-                      label: 'End caption',
-                      initialValue: 'Until',
-                    ),
-                    value: context.knobs.string(
-                      label: 'End time',
-                      initialValue: '17:00',
-                    ),
-                    onTap: () {},
-                  ),
-                ),
-              ],
+        name: 'Default',
+        builder: (context) => const ZenSpinner(),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ZenTextField',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Name',
+        builder: (context) => _fullWidth(
+          ZenTextField(
+            leadingIcon: Icons.self_improvement_rounded,
+            hintText: context.knobs.string(
+              label: 'Hint',
+              initialValue: 'Enter your name',
+            ),
+            errorText: context.knobs.stringOrNull(
+              label: 'Error text',
+              initialValue: null,
+            ),
+            enabled: context.knobs.boolean(
+              label: 'Enabled',
+              initialValue: true,
             ),
           ),
         ),
@@ -277,7 +459,58 @@ final List<WidgetbookNode> components = [
     ],
   ),
   WidgetbookComponent(
-    name: 'ToggleCircleButton',
+    name: 'ZenTimeField',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Time window',
+        builder: (context) => _fullWidth(
+          Row(
+            children: [
+              Expanded(
+                child: ZenTimeField(
+                  leadingIcon: Icons.wb_sunny_outlined,
+                  caption: context.knobs.string(
+                    label: 'Start caption',
+                    initialValue: 'From',
+                  ),
+                  value: context.knobs.string(
+                    label: 'Start time',
+                    initialValue: '08:00',
+                  ),
+                  enabled: context.knobs.boolean(
+                    label: 'Enabled',
+                    initialValue: true,
+                  ),
+                  onTap: () {},
+                ),
+              ),
+              const SizedBox(width: ZenSpacing.pairGap),
+              Expanded(
+                child: ZenTimeField(
+                  leadingIcon: Icons.nights_stay_outlined,
+                  caption: context.knobs.string(
+                    label: 'End caption',
+                    initialValue: 'Until',
+                  ),
+                  value: context.knobs.string(
+                    label: 'End time',
+                    initialValue: '17:00',
+                  ),
+                  onTap: () {},
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      WidgetbookUseCase(
+        name: 'Opens the time picker',
+        builder: (context) => const _TimePickerDemo(),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ZenToggleCircle',
     useCases: [
       WidgetbookUseCase(
         name: 'Default',
@@ -286,7 +519,7 @@ final List<WidgetbookNode> components = [
             label: 'Active',
             initialValue: true,
           );
-          return ToggleCircleButton(
+          return ZenToggleCircle(
             size: context.knobs.double.slider(
               label: 'Size',
               initialValue: 260,
@@ -296,6 +529,11 @@ final List<WidgetbookNode> components = [
             active: active,
             icon: Icons.accessibility_new_rounded,
             label: active ? 'On' : 'Off',
+            semanticLabel: 'Stand-up alert',
+            enabled: context.knobs.boolean(
+              label: 'Enabled',
+              initialValue: true,
+            ),
             onTap: () {},
           );
         },
@@ -306,40 +544,41 @@ final List<WidgetbookNode> components = [
       ),
     ],
   ),
-  WidgetbookComponent(
-    name: 'WaitingScreen',
-    useCases: [
-      WidgetbookUseCase(
-        name: 'Default',
-        builder: (context) => const WaitingScreen(),
-      ),
-    ],
-  ),
-  WidgetbookComponent(
-    name: 'WaterIntakeView',
-    useCases: [
-      WidgetbookUseCase(
-        name: 'Default',
-        builder: (context) => WaterIntakeView(
-          size: context.knobs.double.slider(
-            label: 'Size',
-            initialValue: 300,
-            min: 120,
-            max: 500,
-          ),
-          progress: context.knobs.double.slider(
-            label: 'Progress (1.0 = daily goal)',
-            initialValue: 0.4,
-            min: 0,
-            max: 1.2,
-            divisions: 120,
-            precision: 2,
-          ),
-        ),
-      ),
-    ],
-  ),
 ];
+
+/// The avatar grid of Pick an avatar; tap an avatar to select it.
+class _AvatarPicker extends StatefulWidget {
+  const _AvatarPicker();
+
+  @override
+  State<_AvatarPicker> createState() => _AvatarPickerState();
+}
+
+class _AvatarPickerState extends State<_AvatarPicker> {
+  Avatar _selected = Avatar.values[4];
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(ZenSpacing.listScreenPadding),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: ZenSpacing.s20,
+        runSpacing: ZenSpacing.s20,
+        children: [
+          for (final avatar in Avatar.values)
+            ZenAvatar(
+              size: 120,
+              image: _avatarImage(avatar),
+              selected: avatar == _selected,
+              semanticLabel: avatar.name,
+              onTap: () => setState(() => _selected = avatar),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 /// All volumes as on the water intake screen; tap a chip to select it.
 class _VolumePicker extends StatefulWidget {
@@ -355,14 +594,14 @@ class _VolumePickerState extends State<_VolumePicker> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(ZenSpacing.s16),
       child: Wrap(
         alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
+        spacing: ZenSpacing.chipGap,
+        runSpacing: ZenSpacing.chipRunSpacing,
         children: [
           for (final volume in WaterVolume.values)
-            SelectableChip(
+            ZenChip(
               label: volume.label,
               selected: volume == _selected,
               onTap: () => setState(() => _selected = volume),
@@ -387,14 +626,14 @@ class _IntervalPickerState extends State<_IntervalPicker> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(ZenSpacing.s16),
       child: Wrap(
         alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
+        spacing: ZenSpacing.chipGap,
+        runSpacing: ZenSpacing.chipRunSpacing,
         children: [
           for (final interval in StandUpInterval.values)
-            SelectableChip(
+            ZenChip(
               label: interval.label,
               selected: interval == _selected,
               onTap: () => setState(() => _selected = interval),
@@ -418,12 +657,56 @@ class _StandUpToggleState extends State<_StandUpToggle> {
 
   @override
   Widget build(BuildContext context) {
-    return ToggleCircleButton(
+    return ZenToggleCircle(
       size: 260,
       active: _active,
       icon: Icons.accessibility_new_rounded,
       label: _active ? 'On' : 'Off',
+      semanticLabel: 'Stand-up alert',
       onTap: () => setState(() => _active = !_active),
+    );
+  }
+}
+
+/// A time field that opens the themed time picker.
+///
+/// Widgetbook's own app is the root navigator and is built on
+/// `package:flutter/material.dart`, so a dialog in a use case must open on
+/// the use case's `material_ui` navigator: `useRootNavigator: false`.
+class _TimePickerDemo extends StatefulWidget {
+  const _TimePickerDemo();
+
+  @override
+  State<_TimePickerDemo> createState() => _TimePickerDemoState();
+}
+
+class _TimePickerDemoState extends State<_TimePickerDemo> {
+  var _time = const TimeOfDay(hour: 8, minute: 0);
+
+  Future<void> _pick() async {
+    final time = await showTimePicker(
+      context: context,
+      initialTime: _time,
+      useRootNavigator: false,
+    );
+    if (time != null) {
+      setState(() => _time = time);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value =
+        '${_time.hour.toString().padLeft(2, '0')}:'
+        '${_time.minute.toString().padLeft(2, '0')}';
+    return SizedBox(
+      width: 200,
+      child: ZenTimeField(
+        leadingIcon: Icons.wb_sunny_outlined,
+        caption: 'From',
+        value: value,
+        onTap: _pick,
+      ),
     );
   }
 }

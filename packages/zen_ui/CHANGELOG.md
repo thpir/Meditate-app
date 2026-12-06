@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.2.0
+
+- Added the disabled, pressed, keyboard-focus and error states: `ZenPressable` (tapping, focus, Enter and Space, disabled and semantics for every ringed control), `pressed`, `focused` and `error` on `ZenRingedCircle` and `ZenRingedPill`, `enabled` on every ringed control, and `errorText` on `ZenTextField`.
+- Keyboard focus doubles the inner border in canvas, also on a selected control, so it shows on the ink fill; in error it stays attention.
+- Added `ZenOpacity`, `ZenMotion.press`, `ZenSizes.focusBorder` and `ZenSpacing.chipRunSpacing`.
+- `ZenTextField` shows its hint in ink at 70% (was 50%), and `ZenChip` takes a 48-tall tap area around its 45-tall pill.
+
+## 0.1.0
+
+- First version, extracted from the Meditate app's `lib/ui/core`: design tokens (`ZenColors`, `ZenTypography`, `ZenSpacing`, `ZenRadii`, `ZenMotion`, `ZenSizes`), the theme (`ZenThemeData`, `ZenTheme`), the signature building blocks (`ZenRingedCircle`, `ZenRingedPill`), the migrated components (`ZenAvatar`, `ZenSelectedBadge`, `ZenRoundButton`, `ZenToggleCircle`, `ZenTextField`, `ZenDropdown<T>`, `ZenTimeField`, `ZenChip`, `ZenBadge`, `ZenSpinner`, `ZenLoadingScreen`), the app shell (`ZenAppBar`, `ZenIconButton`, `ZenBackButton`, `ZenProgressRing`), the Nunito font, widget and golden tests, and the `zen-ui-usage` agent skill.

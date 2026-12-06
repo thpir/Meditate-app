@@ -1,6 +1,6 @@
 # Architecture
 
-How the Meditate App's code is organised, and the conventions to follow when changing it. For *what* the app does, see [PRD.md](PRD.md). For the screens and how to download the app, see [README.md](README.md).
+How the Meditate App's code is organised, and the conventions to follow when changing it. For *what* the app does, see [PRD.md](PRD.md). For what it looks like and how to design widgets and screens, see [DESIGN.md](DESIGN.md). For the screens and how to download the app, see [README.md](README.md).
 
 ## Overview
 
@@ -16,7 +16,8 @@ Widget  ──▶  ViewModel  ──▶  Repository  ──▶  Service  ──�
 
 | Concern | Package |
 |---|---|
-| UI framework | Flutter (Dart SDK `^3.7.2`) with [`material_ui`](https://pub.dev/packages/material_ui) instead of `package:flutter/material.dart` |
+| UI framework | Flutter (Dart SDK `^3.7.2`; the `zen_ui` package needs `^3.13.0`) with [`material_ui`](https://pub.dev/packages/material_ui) instead of `package:flutter/material.dart` |
+| Design system | `zen_ui`, a local package in `packages/zen_ui` (see [Design system](#design-system)) |
 | State management | `provider` |
 | Persistence | `shared_preferences` |
 | Audio playback | `just_audio` |
@@ -44,16 +45,15 @@ lib/
 ├── domain/
 │   └── models/                # Enums describing the app's options (Avatar, MeditationDuration, WaterGoal, …)
 └── ui/
-    ├── core/
-    │   ├── theme/             # AppColors and AppTheme
-    │   └── ui/                # Reusable design-system widgets
     ├── <feature>/             # One folder per screen: home, water_intake, user_settings, …
     │   ├── view_model/        # <feature>_view_model.dart
     │   └── widgets/           # <feature>_screen.dart (+ the screen's private sub-widgets)
     └── periodic_alert/        # Shared view model and screen of the stand-up and water alerts (no route)
 test/                          # Mirrors lib/
+packages/
+└── zen_ui/                    # Local package: the design system (tokens, theme, components, the Nunito font; see DESIGN.md)
 widgetbook/                    # Separate Flutter project: Widgetbook catalogue of the design system
-assets/                        # Bundled with the app: audio/, images/, fonts/, launcher_icons/
+assets/                        # Bundled with the app: audio/, images/, launcher_icons/
 source_images/, source_sounds/ # Design sources (moodboard, mock-ups, SVGs, WAVs). Not bundled.
 screenshots/                   # Images used in the README. Not bundled.
 ```
@@ -193,29 +193,41 @@ Custom notification sounds are Android raw resources in `android/app/src/main/re
 
 ## Design system
 
-- **Colors** come only from `AppColors` (`lib/ui/core/theme/app_colors.dart`). The font is **Nunito**, set in `AppTheme`.
-- **Reusable widgets** live in `lib/ui/core/ui`: `RoundedButton`, `CustomDropdownMenu`, `CustomTextField`, `AvatarView`, `SelectedBadge`, `NotificationBadge` (small red dot inside the top-right corner of an icon, where it doesn't cover the icon, while something runs in the background, e.g. an alert that is on), `WaterIntakeView` (drawn by `WaterPainter`), `SelectableChip` (water volumes, alert intervals), `ToggleCircleButton` (large on/off circle; navy inside when on), `TimeField` (pill showing a time; the screen opens the time picker) and `WaitingScreen`. Reuse them before creating something new.
-- **The signature look** is a light green (`tertiary`) outer ring or pill around an inner shape with a 1 px `primary` border and a `quaternary` → `tertiary` → `primary` gradient. Navy (`onPrimary`) is used for text and icons on the lavender (`primary`) background.
+The design system is described in [DESIGN.md](DESIGN.md): principles, colors, typography, spacing, motion, icons, the signature look, every component and when to use it, screen patterns, accessibility rules, the checklist for a new component, proposals waiting for approval and the design's known deviations.
 
-| `AppColors` | Hex | Used for |
-|---|---|---|
-| `primary` | `#ADB2D4` | Lavender screen background, inner borders |
-| `secondary` | `#C7D9DD` | Wave crest line in `WaterPainter` |
-| `tertiary` | `#D5E5D5` | Light green outer rings and pills |
-| `quaternary` | `#EEF1DA` | Start of the gradient |
-| `onPrimary` | `#24263D` | Navy text and icons |
-| `menuBackground` | `#FFFFFF` | Popup menu on Home |
-| `error` | `#FFDAD6` | Light background of things that need attention (not used yet) |
-| `onError` | `#93000A` | Red for things that need attention, e.g. the `NotificationBadge` dot; text and icons on `error` |
+In code it is **`zen_ui`**, a local package in `packages/zen_ui`, in the spirit of `material_ui` and `cupertino_ui`. The app depends on it with `path: packages/zen_ui`, Widgetbook with `path: ../packages/zen_ui` (no pub workspace, so Widgetbook's plugins stay out of the app).
+
+```
+packages/zen_ui/
+├── lib/zen_ui.dart            # The only import: package:zen_ui/zen_ui.dart
+├── lib/src/foundation/        # ZenSpacing, ZenRadii, ZenMotion, ZenSizes, ZenOpacity (static const)
+├── lib/src/theme/             # ZenColors, ZenTypography, ZenThemeData (a ThemeExtension), ZenTheme
+├── lib/src/components/        # One Zen* widget per file, including the building blocks ZenRingedCircle, ZenRingedPill and ZenPressable
+├── assets/fonts/              # Nunito Regular, Italic and Bold
+├── skills/zen-ui-usage/       # Agent skill for apps that use zen_ui
+└── test/                      # Widget tests, and golden tests in test/goldens/
+```
+
+- `main.dart` sets `theme: ZenTheme.materialTheme()`. Screens read colors and type roles with `ZenTheme.of(context)`, use the `Zen*` constants for every other value, and build their layout from the components without restyling them.
+- **Boundary.** `zen_ui` depends on `flutter` and `material_ui` only and never imports the app: no domain enums, repositories or English strings (labels are parameters). Widgets that belong to one feature stay in that feature's `widgets/` folder, built from `zen_ui` parts, such as `WaterIntakeView` and `WaterPainter` in `lib/ui/water_intake/widgets/`.
+- **Font.** Nunito is declared in the package's pubspec, so it is registered as `packages/zen_ui/Nunito`. The type roles and the theme set `package: 'zen_ui'`, so never write `fontFamily: 'Nunito'` yourself.
+- **Lints.** The package uses the app's rules plus `public_member_api_docs`: every public member has a doc comment.
+- **Agent skill.** `skills/zen-ui-usage/SKILL.md` teaches agents to use the package. Install it in the app with `dart run skills@ get zen_ui` (into `.claude/skills` and `.agents/skills`, both ignored by git), and run that again after the skill changes. Check it with `dart run skills_lint@ -d packages/zen_ui/skills`.
 
 ## Widgetbook
 
-Widgetbook shows every reusable widget with live knobs, plus the colors and typography. It is a separate Flutter project in `widgetbook/` that depends on the app through `path: ../`, so Widgetbook and its plugins never become part of the app. **Don't add it as a dev dependency of the app**: Android release builds fail when a dev dependency brings in a plugin.
+Widgetbook shows every `zen_ui` component with live knobs, plus the colors, type roles and spacing, the feature widgets built from them, and the proposals that wait for approval. It is a separate Flutter project in `widgetbook/` that depends on `zen_ui` through `path: ../packages/zen_ui` and on the app through `path: ../` (for the domain enums, the avatar images and the feature widgets), so Widgetbook and its plugins never become part of the app. **Don't add it as a dev dependency of the app**: Android release builds fail when a dev dependency brings in a plugin.
 
-Widgetbook itself still uses the framework's `package:flutter/material.dart`, so don't use `Widgetbook.material`, `materialAppBuilder` or `MaterialThemeAddon`: their `ThemeData` is a different class from `material_ui`'s. `widgetbook/lib/main.dart` wraps the use cases in `material_ui`'s `MaterialApp` and `Theme` instead. It also re-registers the Nunito font and remaps `assets/…` paths, because a dependency's assets are bundled under `packages/meditate_app/`.
+Widgetbook itself still uses the framework's `package:flutter/material.dart`, so don't use `Widgetbook.material`, `materialAppBuilder` or `MaterialThemeAddon`: their `ThemeData` is a different class from `material_ui`'s. `widgetbook/lib/main.dart` wraps the use cases in `material_ui`'s `MaterialApp` and `Theme` instead, with `ZenTheme.materialTheme()` as the only theme. The font needs no extra setup, because it comes from `zen_ui` in the app and in Widgetbook alike. The app's avatar images are bundled under `packages/meditate_app/`, so use cases load them with `AssetImage(path, package: 'meditate_app')`.
 
-- `widgetbook/lib/foundations.dart`: colors and typography.
-- `widgetbook/lib/components.dart`: one `WidgetbookComponent` per design-system widget. Add new widgets here.
+- `widgetbook/lib/foundations.dart`: colors, type roles and spacing.
+- `widgetbook/lib/components.dart`: one `WidgetbookComponent` per `zen_ui` component. Add new components here.
+- `widgetbook/lib/feature_widgets.dart`: widgets that belong to one feature of the app, such as `WaterIntakeView`.
+- `widgetbook/lib/proposed.dart`: mock-ups of new components and looks that DESIGN.md lists as *Proposed*, for the developer's review, built with its `ProposalPage` and `ProposalCompare` widgets. They move into `zen_ui` only after approval (see the flow in AGENTS.md and DESIGN.md › Proposed). The Proposed folder is hidden while the list is empty.
+
+A dialog or picker in a use case must open with `useRootNavigator: false`. The root navigator is Widgetbook's own app, built on `package:flutter/material.dart`, so it has no `material_ui` localizations, and the dialog fails with "No MaterialLocalizations found". The app itself has one `material_ui` app, so it doesn't need this.
+
+What a component's use cases must show is described in the [Widgetbook chapter of DESIGN.md](DESIGN.md#widgetbook).
 
 Run the catalogue with:
 
@@ -226,7 +238,7 @@ flutter run -d chrome
 
 ## Testing
 
-`test/` mirrors `lib/`. Run the tests with `flutter test`.
+`test/` mirrors `lib/`. Run the tests with `flutter test`, in the app root and in `packages/zen_ui`.
 
 | Test | Covers |
 |---|---|
@@ -234,15 +246,26 @@ flutter run -d chrome
 | `test/data/repositories/water_intake_repository_test.dart` | Adding and subtracting, persistence across instances, daily reset, `dateKey` format, `isGoalReached` |
 | `test/data/repositories/meditation_session_repository_test.dart` | Sound, screen-awake and vibration calls, including the "None" sound |
 | `test/ui/home/home_view_model_test.dart` | Values from preferences, session arguments, notifying when preferences change, the alert badges and tooltips following the stand-up and water alerts |
-| `test/ui/meditation_session/meditation_session_view_model_test.dart` | Automatic start, counting, pause and resume, end of session, leaving early |
+| `test/ui/meditation_session/meditation_session_view_model_test.dart` | Automatic start, counting, pause and resume, the play button's label, end of session, leaving early |
 | `test/ui/water_intake/water_intake_view_model_test.dart` | Goal from preferences, progress above 1, notifications |
 | `test/ui/pick_avatar/pick_avatar_view_model_test.dart` | Selecting and saving an avatar, notifying only on change |
-| `test/ui/core/water_intake_view_test.dart` | Rendering, semantics label, animation to a new level, `percentageFor` |
+| `test/ui/water_intake/water_intake_view_test.dart` | Rendering, semantics label, animation to a new level, `percentageFor` |
 | `test/data/repositories/stand_up_alert_repository_test.dart` | The shared `PeriodicAlertRepository` behaviour, through the stand-up alert: defaults and fallbacks, turning on and off with and without notification permission, rescheduling on an interval change, ignoring another alert's interval, window validation, `timeKey`/`parseTime`/`isWithinWindow`, the background task inside and outside the window (default sound) |
 | `test/data/repositories/water_alert_repository_test.dart` | What the water alert does differently: its defaults, keys and task next to the stand-up alert, the `water_drop` sound, and skipping the reminder once today's goal is reached |
 | `test/ui/periodic_alert/periodic_alert_view_model_test.dart` | Labels (including the alert name), toggling, refused permission, ignoring a second tap, window validation, notifying |
-| `test/ui/core/toggle_circle_button_test.dart` | Label, tap, semantics (button with toggled state), small sizes |
-| `test/ui/core/notification_badge_test.dart` | Dot shown only while visible, its size and position inside the child's top-right corner, `onError` color |
+
+The `zen_ui` package has its own tests in `packages/zen_ui/test/`:
+
+| Test | Covers |
+|---|---|
+| `theme/zen_theme_test.dart` | `ZenTheme.of` and its fallback, what `materialTheme` sets (canvas, Nunito, flat app bars, snack bars, menus, time picker), type roles in ink and only Regular or Bold, `lerp` |
+| `components/zen_ringed_test.dart` | Ring width rule, gradient, borders and the selected state of `ZenRingedCircle` and `ZenRingedPill` |
+| `components/zen_toggle_circle_test.dart` | Label, tap, semantics (button with toggled state and tap action), small sizes |
+| `components/zen_badge_test.dart` | Dot shown only while visible, its size and position inside the child's top-right corner, `attention` color |
+| `components/zen_controls_test.dart` | Round button (whole circle tappable, label, size and icon caps), chip, time field, typed dropdown, avatar (plain and in a picker), progress ring |
+| `components/zen_states_test.dart` | Disabled (40%, no taps, announced), pressed overlay while a finger is down, keyboard focus (doubled border without a size change, canvas also on a selected control and red in error, Enter activates, never shown after a touch), error (red inner border, green ring, error text announced), the chip's 48-tall tap area, the hint at 70% |
+| `components/zen_app_bar_test.dart` | App bar title, back button that pops with the "Back" tooltip, flat on the canvas; icon button tooltip and badge |
+| `goldens/zen_goldens_test.dart` | Golden images of every component, of the disabled, pressed, focus and error states, and of the type roles, with the real font (tag `golden`) |
 
 Patterns used in the tests:
 - Fake the storage with `SharedPreferences.setMockInitialValues({...})` in `setUp`, using the keys from `SharedPrefsService`, or inject a fake `prefsService` (see `user_preferences_test.dart`).
@@ -250,6 +273,8 @@ Patterns used in the tests:
 - Wait for loading before asserting: `await repository.ready`, or loop until `userPreferences.prefsLoaded` is true.
 - Inject a fixed clock (`now: () => DateTime(...)`) to test date-dependent behaviour.
 - Test timers with `testWidgets`, which runs on fake time, so `await tester.pump(const Duration(seconds: 3))` moves a timer forward without waiting (see `meditation_session_view_model_test.dart`).
+- In `zen_ui`, wrap a component in `zenHost(...)` from `test/helpers.dart` (the Zen theme on the canvas), and use `transparentImage` when a component needs an image.
+- Golden tests depend on the platform's text rendering, so they are made on macOS. They load Nunito and the Material icons with `loadZenFonts()`. After an intended visual change, run `flutter test --update-goldens test/goldens` in `packages/zen_ui` and review the new images before committing them. Skip them elsewhere with `--exclude-tags golden`.
 
 ## Code style and naming
 
@@ -265,9 +290,9 @@ Patterns used in the tests:
 1. Add any new options as an enum in `lib/domain/models` with a stable `id` (and a fallback for missing values).
 2. Add storage keys to `SharedPrefsService`, and the state to an existing repository or a new one. Register a new repository in the `MultiProvider` in `main.dart`.
 3. Create `lib/ui/<feature>/view_model/<feature>_view_model.dart` and `lib/ui/<feature>/widgets/<feature>_screen.dart` with a `routeName`, then register the route in `main.dart`.
-4. Build the layout from the widgets in `lib/ui/core/ui`. A new reusable widget goes in that folder and in `widgetbook/lib/components.dart`.
+4. Build the layout from the `zen_ui` components, following the screen patterns in [DESIGN.md](DESIGN.md). A new reusable component goes in `packages/zen_ui` and in `widgetbook/lib/components.dart` (see "Building a new component" in DESIGN.md); a widget that only this feature uses stays in its `widgets/` folder.
 5. Add tests under the mirrored path in `test/`.
-6. Update [PRD.md](PRD.md), [CHANGELOG.md](CHANGELOG.md), this document if the structure or a convention changed, and the Screens chapter in the README for a new screen.
+6. Update [PRD.md](PRD.md), [CHANGELOG.md](CHANGELOG.md), this document if the structure or a convention changed, [DESIGN.md](DESIGN.md) if a design token, widget or screen pattern changed, and the Screens chapter in the README for a new screen.
 
 ## Known deviations
 

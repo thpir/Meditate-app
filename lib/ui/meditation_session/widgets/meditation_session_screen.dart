@@ -3,10 +3,9 @@ import 'package:meditate_app/data/repositories/meditation_session_repository.dar
 import 'package:meditate_app/data/repositories/user_preferences.dart';
 import 'package:meditate_app/domain/models/meditation_duration.dart';
 import 'package:meditate_app/domain/models/meditation_sound.dart';
-import 'package:meditate_app/ui/core/theme/app_colors.dart';
-import 'package:meditate_app/ui/core/ui/avatar_view.dart';
 import 'package:meditate_app/ui/meditation_session/view_model/meditation_session_view_model.dart';
 import 'package:provider/provider.dart';
+import 'package:zen_ui/zen_ui.dart';
 
 class MeditationSessionScreen extends StatelessWidget {
   static const routeName = '/meditation-session';
@@ -28,11 +27,9 @@ class MeditationSessionScreen extends StatelessWidget {
             MeditationSessionRepository(sound: sound),
             duration: duration,
           ),
-      child: const Scaffold(
-        backgroundColor: AppColors.primary,
-        extendBodyBehindAppBar: false,
-        body: SessionBody(),
-      ),
+      // No app bar, so the avatar can fill the screen: SessionBody floats a
+      // back button instead.
+      child: const Scaffold(body: SessionBody()),
     );
   }
 }
@@ -42,11 +39,11 @@ class SessionBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final avatar = AssetImage(
+      context.read<MeditationSessionViewModel>().selectedAvatar.imagePath,
+    );
     return SafeArea(
-      left: true,
-      right: true,
-      bottom: true,
-      top: true,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -54,28 +51,25 @@ class SessionBody extends StatelessWidget {
             builder: (context, orientation) {
               if (orientation == Orientation.portrait) {
                 return Padding(
-                  padding: EdgeInsets.only(top: AppBar().preferredSize.height),
+                  // Room for the back button.
+                  padding: const EdgeInsets.only(top: kToolbarHeight),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       Align(
                         alignment: Alignment.topCenter,
                         child: SizedBox(
-                          height: MediaQuery.sizeOf(context).height * .65,
-                          width: MediaQuery.sizeOf(context).width,
+                          height: screen.height * .65,
+                          width: screen.width,
                           child: ClipRect(
                             child: OverflowBox(
                               maxWidth: double.infinity,
                               alignment: Alignment.topCenter,
                               child: Hero(
                                 tag: 'avatar',
-                                child: AvatarView(
-                                  size: MediaQuery.sizeOf(context).height * .7,
-                                  imagePath:
-                                      context
-                                          .read<MeditationSessionViewModel>()
-                                          .selectedAvatar
-                                          .imagePath,
+                                child: ZenAvatar(
+                                  size: screen.height * .7,
+                                  image: avatar,
                                 ),
                               ),
                             ),
@@ -86,10 +80,9 @@ class SessionBody extends StatelessWidget {
                         alignment: Alignment.bottomCenter,
                         child: SessionControls(
                           size:
-                              MediaQuery.sizeOf(context).width >
-                                      MediaQuery.sizeOf(context).height
-                                  ? MediaQuery.sizeOf(context).height * 0.3
-                                  : MediaQuery.sizeOf(context).width * .6,
+                              screen.width > screen.height
+                                  ? screen.height * 0.3
+                                  : screen.width * .6,
                         ),
                       ),
                     ],
@@ -100,121 +93,53 @@ class SessionBody extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Expanded(
-                      child: AvatarView(
-                        size: MediaQuery.sizeOf(context).height * .7,
-                        imagePath:
-                            context
-                                .read<MeditationSessionViewModel>()
-                                .selectedAvatar
-                                .imagePath,
-                      ),
+                      child: ZenAvatar(size: screen.height * .7, image: avatar),
                     ),
                     Expanded(
-                      child: SessionControls(
-                        size: MediaQuery.sizeOf(context).height * .7,
-                      ),
+                      child: SessionControls(size: screen.height * .7),
                     ),
                   ],
                 );
               }
             },
           ),
-          Align(
-            alignment: Alignment.topLeft,
-            child: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded),
-              color: AppColors.onPrimary,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ),
+          const Align(alignment: Alignment.topLeft, child: ZenBackButton()),
         ],
       ),
     );
   }
 }
 
+/// The progress ring with the play/pause button, the time passed and the
+/// session duration.
 class SessionControls extends StatelessWidget {
   final double size;
   const SessionControls({required this.size, super.key});
 
   @override
   Widget build(BuildContext context) {
-    final double controlsSize = size > 300 ? 300 : size;
-    final double controlsPadding =
-        controlsSize * 0.04 > 16 ? 16 : controlsSize * 0.04;
-    return Container(
-      width: controlsSize,
-      height: controlsSize,
-      margin: const EdgeInsets.all(24),
-      padding: EdgeInsets.all(controlsPadding),
-      decoration: const BoxDecoration(
-        shape: BoxShape.circle,
-        color: AppColors.tertiary,
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: controlsSize - (controlsPadding * 2),
-            height: controlsSize - (controlsPadding * 2),
-            padding: EdgeInsets.all(controlsPadding),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.primary, width: 1),
-              gradient: const LinearGradient(
-                colors: [
-                  AppColors.quaternary,
-                  AppColors.tertiary,
-                  AppColors.primary,
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+    final viewModel = context.watch<MeditationSessionViewModel>();
+    final typography = ZenTheme.of(context).typography;
+    return Padding(
+      padding: const EdgeInsets.all(ZenSpacing.s24),
+      child: ZenProgressRing(
+        size: size,
+        progress: viewModel.progress,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            ZenIconButton(
+              icon:
+                  viewModel.isPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+              tooltip: viewModel.playButtonTooltip,
+              onPressed: viewModel.playButtonPressed,
             ),
-            child: CircularProgressIndicator(
-              value: context.watch<MeditationSessionViewModel>().progress,
-              color: AppColors.onPrimary,
-              strokeCap: StrokeCap.round,
-              strokeWidth:
-                  controlsSize * 0.035 > 16 ? 16 : controlsSize * 0.035,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(32.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                InkWell(
-                  onTap:
-                      context
-                          .read<MeditationSessionViewModel>()
-                          .playButtonPressed,
-                  child: Icon(
-                    context.watch<MeditationSessionViewModel>().isPlaying
-                        ? Icons.pause
-                        : Icons.play_arrow,
-                  ),
-                ),
-                Text(
-                  context.watch<MeditationSessionViewModel>().timePassed,
-                  style: const TextStyle(
-                    fontSize: 28,
-                    color: AppColors.onPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  context.watch<MeditationSessionViewModel>().durationText,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    color: AppColors.onPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+            Text(viewModel.timePassed, style: typography.display),
+            Text(viewModel.durationText, style: typography.control),
+          ],
+        ),
       ),
     );
   }
