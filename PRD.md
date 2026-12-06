@@ -226,8 +226,8 @@ When the elapsed time reaches the total duration:
 *Source: `lib/ui/water_intake/`, `lib/ui/core/ui/water_intake_view.dart`, `lib/ui/core/ui/water_painter.dart`, `lib/data/repositories/water_intake_repository.dart`*
 
 **FR-WAT-01 · Screen**
-- Opened from the drop icon on Home (FR-HOME-06). The screen is titled "Water intake" and has a back arrow.
-- A spinner is shown while today's intake loads.
+- Opened from the drop icon on Home (FR-HOME-06), or by tapping a water reminder (FR-WAL-06). The screen is titled "Water intake" and has a back arrow, which always returns to Home.
+- A spinner is shown while today's intake and the daily goal load.
 
 **FR-WAT-02 · Progress visual**
 - A ringed circle shows animated water. Its level is today's intake divided by the daily goal.
@@ -329,7 +329,7 @@ When the elapsed time reaches the total duration:
 
 ### 7.7 Water alert (FR-WAL)
 
-*Source: `lib/ui/water_alert/`, `lib/ui/periodic_alert/`, `lib/data/repositories/water_alert_repository.dart`, `lib/data/repositories/periodic_alert_repository.dart`, `lib/background_task_handler.dart`, `android/app/src/main/res/raw/water_drop.mp3`*
+*Source: `lib/ui/water_alert/`, `lib/ui/periodic_alert/`, `lib/data/repositories/water_alert_repository.dart`, `lib/data/repositories/periodic_alert_repository.dart`, `lib/data/services/notification_service.dart`, `lib/background_task_handler.dart`, `lib/main.dart` (tapping a reminder), `android/app/src/main/res/raw/water_drop.mp3`*
 
 The water alert works like the stand-up alert (FR-STA), with its own settings, its own sound, and a check on today's water goal. The two alerts are independent: either can be on without the other.
 
@@ -358,7 +358,8 @@ The water alert works like the stand-up alert (FR-STA), with its own settings, i
 **FR-WAL-06 · Reminder**
 - While the alert is on, Android runs a check about once per interval, starting one interval after the alert was turned on. Android decides the exact moment (KL-16).
 - If the device's local time is inside the active window (from the start, included, up to the end, excluded) and today's goal hasn't been reached (FR-WAL-07), the check shows a notification titled "Time for some water!" with the text "Have a glass of water to stay hydrated." Otherwise it shows nothing.
-- The notification uses the "Water alerts" channel at high importance, so it can appear as a pop-up. A new reminder replaces the previous water reminder, and doesn't replace a stand-up reminder. Tapping it opens the app.
+- The notification uses the "Water alerts" channel at high importance, so it can appear as a pop-up. A new reminder replaces the previous water reminder, and doesn't replace a stand-up reminder.
+- Tapping the reminder opens the Water intake screen (FR-WAT-01), with Home below it. When the app was closed, it starts on Water intake. When the app is already open, in the foreground or in the background, every screen above Home is closed first, which ends a running meditation session (KL-06).
 
 **FR-WAL-07 · Water-drop sound**
 - The notification plays a short water-drop sound instead of the phone's default notification sound. The sound is bundled with the app (NFR-OFF-01).
@@ -458,7 +459,7 @@ These are gaps in the current behaviour. They're listed here so the requirements
 | KL-03 | There's no end-of-session signal on devices without a vibrator or with vibration turned off, and there's no end sound. | FR-SES-07 |
 | KL-04 | The timer counts one-second delays instead of measuring real elapsed time, so it can drift during long sessions. | FR-SES-02 |
 | KL-05 | Sessions don't handle the app lifecycle: there's no background audio service and no lock-screen or notification controls, and nothing defines what happens while the app is in the background or the screen is locked. | FR-SES-01, FR-SES-05 |
-| KL-06 | Leaving a session asks for no confirmation, and the progress is lost. | FR-SES-08 |
+| KL-06 | Leaving a session, also by tapping a water reminder, asks for no confirmation, and the progress is lost. | FR-SES-08, FR-WAL-06 |
 | KL-07 | Water intake keeps only today's total: there's no history. | FR-WAT-09 |
 | KL-08 | The daily reset uses the device's local date, so changing the clock or time zone can trigger or skip a reset. | FR-WAT-08 |
 | KL-09 | One invalid stored preference resets all user preferences, including the name, to defaults for that launch. Storage errors are only logged, and the user isn't told. | Section 8, NFR-REL-01 |

@@ -275,6 +275,10 @@ void main() {
       expect(notifications.shown.single.title, 'Time to stand up!');
       // The default notification sound.
       expect(notifications.shown.single.sound, isNull);
+      expect(
+        notifications.shown.single.payload,
+        StandUpAlertRepository.taskName,
+      );
     });
 
     test('shows nothing outside the window', () async {

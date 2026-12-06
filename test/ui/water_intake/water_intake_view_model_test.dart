@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meditate_app/data/repositories/user_preferences.dart';
 import 'package:meditate_app/data/repositories/water_intake_repository.dart';
@@ -6,6 +8,29 @@ import 'package:meditate_app/domain/models/water_goal.dart';
 import 'package:meditate_app/domain/models/water_volume.dart';
 import 'package:meditate_app/ui/water_intake/view_model/water_intake_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Holds every read back until [gate] completes, then returns the defaults.
+class GatedPrefsService implements SharedPrefsService {
+  final gate = Completer<void>();
+
+  @override
+  Future<String> getString(String key) async {
+    await gate.future;
+    return '';
+  }
+
+  @override
+  Future<int> getInt(String key) async {
+    await gate.future;
+    return 0;
+  }
+
+  @override
+  Future<void> setString(String key, String value) async {}
+
+  @override
+  Future<void> setInt(String key, int value) async {}
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -36,6 +61,21 @@ void main() {
   });
 
   tearDown(() => viewModel.dispose());
+
+  test('is loaded only once the intake and the preferences have', () async {
+    final prefsService = GatedPrefsService();
+    final slowPreferences = UserPreferences(prefsService: prefsService);
+    final model = WaterIntakeViewModel(slowPreferences, repository);
+    addTearDown(model.dispose);
+    expect(repository.loaded, isTrue);
+    expect(model.loaded, isFalse);
+
+    prefsService.gate.complete();
+    while (!slowPreferences.prefsLoaded) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(model.loaded, isTrue);
+  });
 
   test('takes the goal from the user preferences', () {
     expect(viewModel.goalMl, 2500);

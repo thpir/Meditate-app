@@ -2,10 +2,10 @@
 
 ## Next release
 
-- Added DESIGN.md, which describes the design system (principles, colors, typography, spacing, motion, icons, the signature look, every reusable widget, screen patterns, accessibility rules and a checklist for new widgets), and pointed AGENTS.md, ARCHITECTURE.md, the PRD and the Widgetbook README to it.
-- Moved the design system into `zen_ui`, a local package in `packages/zen_ui` with design tokens, a theme that also styles the app bars, snack bars, menus and time picker, `Zen*` components on which every screen is now built, golden tests, an agent skill and a Proposed review folder in Widgetbook, and gave the play buttons on Home and in the session, the back buttons and the avatar picker screen-reader labels.
-- Added disabled, pressed, keyboard-focus and error states to the zen_ui controls, made the chips easier to tap and the name hint easier to read, fixed the time picker in Widgetbook, and made agents propose a new component in Widgetbook and wait for approval before building it.
+- Added DESIGN.md.
+- Moved the design system into `zen_ui`, a local package in `packages/zen_ui` with design tokens, a theme that also styles the app bars, snack bars, menus and time picker.
 - Made keyboard focus visible on a selected chip or a switched-on toggle by always drawing the focus border in lavender.
+- Made tapping a water reminder open the Water intake screen, with Home below it, whether the app was closed or already open.
 
 ## 0.5.0+7
 

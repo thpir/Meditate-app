@@ -9,7 +9,8 @@ import 'package:meditate_app/domain/models/alert_interval.dart';
 /// the notification, the storage keys and the options with their defaults.
 class PeriodicAlertConfig {
   /// The unique name of the background task, also used to dispatch it in
-  /// `callbackDispatcher`.
+  /// `callbackDispatcher`. It is also the payload of the alert's
+  /// notification, so the app can tell which alert's notification was tapped.
   final String taskName;
   final int notificationId;
   final String channelId;
@@ -204,6 +205,7 @@ abstract class PeriodicAlertRepository extends ChangeNotifier {
       title: config.notificationTitle,
       body: config.notificationBody,
       sound: config.sound,
+      payload: config.taskName,
     );
     return true;
   }

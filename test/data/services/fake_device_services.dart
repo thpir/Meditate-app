@@ -60,8 +60,27 @@ class FakeNotificationService implements NotificationService {
   var permissionRequests = 0;
   final shown =
       <
-        ({int id, String channelId, String title, String body, String? sound})
+        ({
+          int id,
+          String channelId,
+          String title,
+          String body,
+          String? sound,
+          String? payload,
+        })
       >[];
+
+  /// What [launchPayload] returns.
+  String? launchPayloadValue;
+
+  /// Add a payload to simulate a tap on a notification.
+  final tapsController = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get taps => tapsController.stream;
+
+  @override
+  Future<String?> launchPayload() async => launchPayloadValue;
 
   @override
   Future<bool> requestPermission() async {
@@ -78,12 +97,14 @@ class FakeNotificationService implements NotificationService {
     required String title,
     required String body,
     String? sound,
+    String? payload,
   }) async => shown.add((
     id: id,
     channelId: channelId,
     title: title,
     body: body,
     sound: sound,
+    payload: payload,
   ));
 }
 

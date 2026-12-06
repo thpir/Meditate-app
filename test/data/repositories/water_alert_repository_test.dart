@@ -125,6 +125,8 @@ void main() {
       expect(shown.channelId, 'water_alert_channel');
       expect(shown.title, 'Time for some water!');
       expect(shown.sound, 'water_drop');
+      // A tap on it opens Water intake (see MainApp.routeForNotification).
+      expect(shown.payload, WaterAlertRepository.taskName);
     });
 
     test('shows nothing outside the window', () async {

@@ -16,7 +16,10 @@ class WaterIntakeViewModel extends ChangeNotifier {
     _lifecycleListener = AppLifecycleListener(onResume: _repository.refreshDay);
   }
 
-  bool get loaded => _repository.loaded;
+  /// Whether the intake and the goal have loaded. Water intake can be the
+  /// first screen (opened from a water reminder), before the preferences have
+  /// loaded: it then waits instead of showing the default goal.
+  bool get loaded => _repository.loaded && _userPreferences.prefsLoaded;
   int get intakeMl => _repository.intakeMl;
   int get goalMl => _userPreferences.waterGoal.ml;
 

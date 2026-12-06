@@ -26,7 +26,7 @@ Track how much water you drink today: pick an amount, tap + or − and watch the
 Get a reminder to stand up every 15, 20, 30 or 45 minutes or every hour, only during the hours you choose. Tap the circle to turn the alert on or off.
 
 ### Water Alert
-Get a reminder with a soft water-drop sound to drink water every 30 or 45 minutes, every hour, every 1.5 hours or every 2 hours, only during the hours you choose. Once you've reached your daily goal, the reminders stop until the next day.
+Get a reminder with a soft water-drop sound to drink water every 30 or 45 minutes, every hour, every 1.5 hours or every 2 hours, only during the hours you choose. Once you've reached your daily goal, the reminders stop until the next day. Tap a reminder to go straight to the water tracker.
 
 ### Settings
 Customize your display name and set your daily water goal.

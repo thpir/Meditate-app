@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:meditate_app/background_task_handler.dart';
 import 'package:meditate_app/data/repositories/stand_up_alert_repository.dart';
@@ -5,6 +7,7 @@ import 'package:meditate_app/data/repositories/user_preferences.dart';
 import 'package:meditate_app/data/repositories/water_alert_repository.dart';
 import 'package:meditate_app/data/repositories/water_intake_repository.dart';
 import 'package:meditate_app/data/services/background_task_service.dart';
+import 'package:meditate_app/data/services/notification_service.dart';
 import 'package:meditate_app/ui/home/widgets/home_screen.dart';
 import 'package:meditate_app/ui/meditation_session/widgets/meditation_session_screen.dart';
 import 'package:meditate_app/ui/pick_avatar/widgets/pick_avatar_screen.dart';
@@ -15,14 +18,44 @@ import 'package:meditate_app/ui/water_intake/widgets/water_intake_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:zen_ui/zen_ui.dart';
 
+/// Opens the screen of a tapped notification while the app is running, where
+/// no `BuildContext` is at hand.
+final _navigatorKey = GlobalKey<NavigatorState>();
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await BackgroundTaskService().initialize(callbackDispatcher);
-  runApp(const MainApp());
+  final notificationService = NotificationService();
+  notificationService.taps.listen(_openNotificationScreen);
+  final launchPayload = await notificationService.launchPayload();
+  runApp(MainApp(initialRoute: MainApp.routeForNotification(launchPayload)));
+}
+
+/// Opens the screen of a notification tapped while the app is running, with
+/// only Home below it: the screens above Home are closed first.
+void _openNotificationScreen(String payload) {
+  final routeName = MainApp.routeForNotification(payload);
+  final navigator = _navigatorKey.currentState;
+  if (routeName == null || navigator == null) {
+    return;
+  }
+  unawaited(navigator.pushNamedAndRemoveUntil(routeName, (r) => r.isFirst));
 }
 
 class MainApp extends StatelessWidget {
-  const MainApp({super.key});
+  /// The route to open on top of Home at start, e.g. the screen of the
+  /// notification that launched the app. Null opens Home.
+  final String? initialRoute;
+
+  const MainApp({super.key, this.initialRoute});
+
+  /// The route of the screen that a tap on the notification with [payload]
+  /// opens, or null when the tap only opens the app. The payload is the task
+  /// name of the alert that showed the notification.
+  static String? routeForNotification(String? payload) => switch (payload) {
+    WaterAlertRepository.taskName => WaterIntakeScreen.routeName,
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -34,8 +67,12 @@ class MainApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => WaterAlertRepository()),
       ],
       child: MaterialApp(
+        navigatorKey: _navigatorKey,
         debugShowCheckedModeBanner: false,
         theme: ZenTheme.materialTheme(),
+        // A route such as '/water-intake' opens on top of '/', the home
+        // below, so Back returns to Home.
+        initialRoute: initialRoute,
         home: Consumer<UserPreferences>(
           builder: (context, userPreferences, _) {
             if (!userPreferences.prefsLoaded) {

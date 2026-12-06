@@ -37,7 +37,7 @@ Import widgets from `package:material_ui/material_ui.dart`, never from `package:
 
 ```
 lib/
-├── main.dart                  # Background-task setup, providers, theme and named routes
+├── main.dart                  # Background-task setup, providers, theme, named routes and notification taps
 ├── background_task_handler.dart # callbackDispatcher: entry point of the background isolate
 ├── data/
 │   ├── services/              # Thin wrappers around plugins (SharedPrefsService, AudioService, NotificationService, …)
@@ -84,7 +84,7 @@ When several screens differ only in their data and texts, they share one view mo
 | `AudioService` | `just_audio` | Loads a bundled asset and loops it (`LoopMode.all`). One instance per session. |
 | `ScreenWakeService` | `keep_screen_on` | `turnOn()` keeps the screen awake, `turnOff()` restores the normal timeout. |
 | `VibrationService` | `vibration` | `vibrate(pattern)` does nothing on a device without a vibrator. |
-| `NotificationService` | `flutter_local_notifications` | Initializes the plugin on first use. `requestPermission()` asks for `POST_NOTIFICATIONS` (Android 13+) and returns `false` on refusal or error; only call it from the foreground. `show(...)` creates the channel on first use. Its optional `sound` is the name of an Android raw resource in `android/app/src/main/res/raw/` (without extension); a channel keeps the sound it was created with, so a new sound needs a new channel id. |
+| `NotificationService` | `flutter_local_notifications` | Initializes the plugin on first use; `main()` calls `launchPayload()` first, which returns the payload of the notification that launched the app (or null) and starts reporting the payloads of notifications tapped while the app runs on `taps`. The plugin is one instance per isolate and each initialize replaces its tap callback, so every instance registers the same static callback, which feeds a static broadcast stream. `requestPermission()` asks for `POST_NOTIFICATIONS` (Android 13+) and returns `false` on refusal or error; only call it from the foreground. `show(...)` creates the channel on first use and takes an optional `payload`, which a tap reports back. Its optional `sound` is the name of an Android raw resource in `android/app/src/main/res/raw/` (without extension); a channel keeps the sound it was created with, so a new sound needs a new channel id. |
 | `BackgroundTaskService` | `workmanager` | `initialize(callbackDispatcher)`, `executeTask(handler)` (inside the background isolate), `registerPeriodicTask(name, frequency)` (only while the battery isn't low), `cancel(name)` and `isScheduled(name)`. |
 | `LoggingService` | `logger` | `t`/`d`/`i`/`w`/`e`/`f` levels. Logs nothing in release builds (`kReleaseMode`). |
 
@@ -108,7 +108,7 @@ MultiProvider(
 |---|---|---|
 | `UserPreferences` | Name, avatar, meditation duration and sound, daily water goal | `NAME_KEY`, `AVATAR_KEY`, `DURATION_KEY`, `SOUND_KEY`, `WATER_GOAL_KEY` |
 | `WaterIntakeRepository` | Today's intake, the date it belongs to, the selected volume. Resets the intake when the date is no longer today (`refreshDay()`). The static `isGoalReached(prefsService, now)` reads the stored intake and goal for the background isolate. | `WATER_INTAKE_KEY`, `WATER_INTAKE_DATE_KEY`, `WATER_VOLUME_KEY` |
-| `PeriodicAlertRepository` (abstract) | The behaviour of a periodic alert, described by a `PeriodicAlertConfig` (task name, notification and channel, sound, storage keys, intervals and defaults): interval, active time window (stored as `HH:mm`) and whether it is on. "On" isn't stored: it is whether the background task is scheduled (`isScheduled`). `enable()` asks for notification permission and schedules the periodic task, `disable()` cancels it, and changing the interval while on schedules it again. Holds the static helpers `timeKey()`, `parseTime()`, `isWithinWindow()` and `runBackgroundCheck(config, skipWhen:)`, which the subclasses' `handleBackgroundTask()` call (see [Background tasks](#background-tasks)). | The keys in the config |
+| `PeriodicAlertRepository` (abstract) | The behaviour of a periodic alert, described by a `PeriodicAlertConfig` (task name, notification and channel, sound, storage keys, intervals and defaults): interval, active time window (stored as `HH:mm`) and whether it is on. "On" isn't stored: it is whether the background task is scheduled (`isScheduled`). `enable()` asks for notification permission and schedules the periodic task, `disable()` cancels it, and changing the interval while on schedules it again. Holds the static helpers `timeKey()`, `parseTime()`, `isWithinWindow()` and `runBackgroundCheck(config, skipWhen:)`, which the subclasses' `handleBackgroundTask()` call (see [Background tasks](#background-tasks)). The notification's payload is the config's `taskName` (see [Navigation](#navigation)). | The keys in the config |
 | `StandUpAlertRepository` | The stand-up alert: a `PeriodicAlertRepository` with its `static const config` (default notification sound) and `taskName`. | `STAND_UP_INTERVAL_KEY`, `STAND_UP_START_KEY`, `STAND_UP_END_KEY` |
 | `WaterAlertRepository` | The water alert: a `PeriodicAlertRepository` with the `water_drop` sound. Its `handleBackgroundTask()` skips the reminder once today's goal is reached (`skipWhen: WaterIntakeRepository.isGoalReached`). | `WATER_ALERT_INTERVAL_KEY`, `WATER_ALERT_START_KEY`, `WATER_ALERT_END_KEY` |
 | `MeditationSessionRepository` | The device side of one session: plays its sound, keeps the screen awake and vibrates at the end (`open()`, `play()`, `pause()`, `stop()`, `signalEnd()`, `close()`). Skips the audio for the "None" sound. | None |
@@ -176,6 +176,12 @@ Always get repositories with `listen: false`: the view model listens to them, so
 Navigation uses **named routes**. Each screen has a `static const String routeName`, every route is registered in `routes` in `main.dart`, and screens are opened with `Navigator.pushNamed(context, SomeScreen.routeName)`. Data that a screen needs at start is passed as a `Map` in `arguments` and read with `ModalRoute.of(context)!.settings.arguments` (see `MeditationSessionScreen`). Never write a route as a string literal. A menu uses the `routeName` constants as its item values (see the Home menu).
 
 The app's `home` is a `Consumer<UserPreferences>` that shows `WaitingScreen` until `prefsLoaded` is true, then `HomeScreen`.
+
+**Notification taps.** A notification's payload is the task name of the alert that showed it, and `MainApp.routeForNotification(payload)` maps it to the route of the screen the tap opens, or to null when the tap only opens the app (today only the water reminder opens a screen: Water intake). The screen always opens with only Home below it:
+- When a tap launched the app, `main()` passes the route to `MainApp` as `initialRoute`. The Navigator then pushes `/` (the `home`) and the route on top of it.
+- While the app runs, `main()` listens to `NotificationService.taps` and opens the route with `pushNamedAndRemoveUntil(routeName, (r) => r.isFirst)` through the app's `navigatorKey`. This closes every screen above Home, a running session included.
+
+`main.dart` is the only code that navigates without a `BuildContext`: screens use `Navigator` with their own context, and view models never navigate.
 
 ## Background tasks
 
@@ -247,11 +253,13 @@ flutter run -d chrome
 | `test/data/repositories/meditation_session_repository_test.dart` | Sound, screen-awake and vibration calls, including the "None" sound |
 | `test/ui/home/home_view_model_test.dart` | Values from preferences, session arguments, notifying when preferences change, the alert badges and tooltips following the stand-up and water alerts |
 | `test/ui/meditation_session/meditation_session_view_model_test.dart` | Automatic start, counting, pause and resume, the play button's label, end of session, leaving early |
-| `test/ui/water_intake/water_intake_view_model_test.dart` | Goal from preferences, progress above 1, notifications |
+| `test/ui/water_intake/water_intake_view_model_test.dart` | Loaded only once the intake and the preferences have loaded, goal from preferences, progress above 1, notifications |
 | `test/ui/pick_avatar/pick_avatar_view_model_test.dart` | Selecting and saving an avatar, notifying only on change |
 | `test/ui/water_intake/water_intake_view_test.dart` | Rendering, semantics label, animation to a new level, `percentageFor` |
-| `test/data/repositories/stand_up_alert_repository_test.dart` | The shared `PeriodicAlertRepository` behaviour, through the stand-up alert: defaults and fallbacks, turning on and off with and without notification permission, rescheduling on an interval change, ignoring another alert's interval, window validation, `timeKey`/`parseTime`/`isWithinWindow`, the background task inside and outside the window (default sound) |
-| `test/data/repositories/water_alert_repository_test.dart` | What the water alert does differently: its defaults, keys and task next to the stand-up alert, the `water_drop` sound, and skipping the reminder once today's goal is reached |
+| `test/data/repositories/stand_up_alert_repository_test.dart` | The shared `PeriodicAlertRepository` behaviour, through the stand-up alert: defaults and fallbacks, turning on and off with and without notification permission, rescheduling on an interval change, ignoring another alert's interval, window validation, `timeKey`/`parseTime`/`isWithinWindow`, the background task inside and outside the window (default sound, the task name as payload) |
+| `test/data/repositories/water_alert_repository_test.dart` | What the water alert does differently: its defaults, keys and task next to the stand-up alert, the `water_drop` sound, its task name as payload, and skipping the reminder once today's goal is reached |
+| `test/data/services/notification_service_test.dart` | The payload passed to the plugin, `launchPayload` (launched from a notification or not, failure), taps reported on `taps` (without payload skipped), also after another instance initialized the plugin again (with a fake plugin) |
+| `test/main_test.dart` | `MainApp.routeForNotification`: the water reminder opens Water intake, other payloads only open the app |
 | `test/ui/periodic_alert/periodic_alert_view_model_test.dart` | Labels (including the alert name), toggling, refused permission, ignoring a second tap, window validation, notifying |
 
 The `zen_ui` package has its own tests in `packages/zen_ui/test/`:
@@ -269,7 +277,7 @@ The `zen_ui` package has its own tests in `packages/zen_ui/test/`:
 
 Patterns used in the tests:
 - Fake the storage with `SharedPreferences.setMockInitialValues({...})` in `setUp`, using the keys from `SharedPrefsService`, or inject a fake `prefsService` (see `user_preferences_test.dart`).
-- Fake the device services with the fakes in `test/data/services/fake_device_services.dart`. They record their calls instead of playing sound, keeping the screen on, vibrating, showing notifications (with their `sound`) or scheduling tasks. Set `FakeNotificationService.permissionGranted` to simulate a refused permission, and read `FakeBackgroundTaskService.scheduled` for the scheduled tasks.
+- Fake the device services with the fakes in `test/data/services/fake_device_services.dart`. They record their calls instead of playing sound, keeping the screen on, vibrating, showing notifications (with their `sound`) or scheduling tasks. Set `FakeNotificationService.permissionGranted` to simulate a refused permission, `launchPayloadValue` for the notification that launched the app, and add a payload to `tapsController` to simulate a tap. Read `FakeBackgroundTaskService.scheduled` for the scheduled tasks.
 - Wait for loading before asserting: `await repository.ready`, or loop until `userPreferences.prefsLoaded` is true.
 - Inject a fixed clock (`now: () => DateTime(...)`) to test date-dependent behaviour.
 - Test timers with `testWidgets`, which runs on fake time, so `await tester.pump(const Duration(seconds: 3))` moves a timer forward without waiting (see `meditation_session_view_model_test.dart`).
