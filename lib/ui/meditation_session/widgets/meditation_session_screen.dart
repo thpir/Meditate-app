@@ -40,6 +40,9 @@ class MeditationSessionScreen extends StatelessWidget {
   }
 }
 
+/// The session screen: the avatar, and under it (portrait) or beside it
+/// (landscape) the session controls, which give way to the completion view
+/// when the session ends. Confetti bursts over the screen at that moment.
 class SessionBody extends StatelessWidget {
   const SessionBody({super.key});
 
@@ -49,6 +52,9 @@ class SessionBody extends StatelessWidget {
     final avatar = AssetImage(
       context.read<MeditationSessionViewModel>().selectedAvatar.imagePath,
     );
+    final isCompleted = context.select<MeditationSessionViewModel, bool>(
+      (viewModel) => viewModel.isCompleted,
+    );
     return SafeArea(
       child: Stack(
         fit: StackFit.expand,
@@ -56,6 +62,7 @@ class SessionBody extends StatelessWidget {
           OrientationBuilder(
             builder: (context, orientation) {
               if (orientation == Orientation.portrait) {
+                final avatarHeight = screen.height * .65;
                 return Padding(
                   // Room for the back button.
                   padding: const EdgeInsets.only(top: kToolbarHeight),
@@ -65,7 +72,7 @@ class SessionBody extends StatelessWidget {
                       Align(
                         alignment: Alignment.topCenter,
                         child: SizedBox(
-                          height: screen.height * .65,
+                          height: avatarHeight,
                           width: screen.width,
                           child: ClipRect(
                             child: OverflowBox(
@@ -82,13 +89,21 @@ class SessionBody extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Align(
-                        alignment: Alignment.bottomCenter,
-                        child: SessionControls(
-                          size:
-                              screen.width > screen.height
-                                  ? screen.height * 0.3
-                                  : screen.width * .6,
+                      _SessionEndSwitcher(
+                        isCompleted: isCompleted,
+                        controls: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: SessionControls(
+                            size:
+                                screen.width > screen.height
+                                    ? screen.height * 0.3
+                                    : screen.width * .6,
+                          ),
+                        ),
+                        // Under the avatar, so the text never covers it.
+                        completion: Padding(
+                          padding: EdgeInsets.only(top: avatarHeight),
+                          child: const SessionComplete(),
                         ),
                       ),
                     ],
@@ -102,15 +117,49 @@ class SessionBody extends StatelessWidget {
                       child: ZenAvatar(size: screen.height * .7, image: avatar),
                     ),
                     Expanded(
-                      child: SessionControls(size: screen.height * .7),
+                      child: _SessionEndSwitcher(
+                        isCompleted: isCompleted,
+                        controls: SessionControls(size: screen.height * .7),
+                        completion: const SessionComplete(),
+                      ),
                     ),
                   ],
                 );
               }
             },
           ),
+          Positioned.fill(child: ZenConfetti(active: isCompleted)),
           const Align(alignment: Alignment.topLeft, child: ZenBackButton()),
         ],
+      ),
+    );
+  }
+}
+
+/// Cross-fades from the session controls to the completion view when the
+/// session ends, and back when the user starts again. Only the controls
+/// switch: the avatar stays outside, so its `Hero` is never duplicated.
+class _SessionEndSwitcher extends StatelessWidget {
+  final bool isCompleted;
+  final Widget controls;
+  final Widget completion;
+
+  const _SessionEndSwitcher({
+    required this.isCompleted,
+    required this.controls,
+    required this.completion,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final animationsOff = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return AnimatedSwitcher(
+      duration: animationsOff ? Duration.zero : ZenMotion.viewChange,
+      switchInCurve: ZenMotion.rise,
+      switchOutCurve: ZenMotion.rise,
+      child: KeyedSubtree(
+        key: ValueKey(isCompleted),
+        child: isCompleted ? completion : controls,
       ),
     );
   }
@@ -150,3 +199,69 @@ class SessionControls extends StatelessWidget {
     );
   }
 }
+
+/// The completion view at the end of a session: "Well done, {name}" and how
+/// long the user meditated, read out as a live region, above a round button
+/// that starts the session again. It fills the space it gets and scales
+/// down when large text doesn't fit.
+class SessionComplete extends StatelessWidget {
+  const SessionComplete({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final viewModel = context.watch<MeditationSessionViewModel>();
+    final typography = ZenTheme.of(context).typography;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: ZenSpacing.s24,
+        vertical: ZenSpacing.s8,
+      ),
+      child: LayoutBuilder(
+        builder:
+            (context, constraints) => Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SizedBox(
+                  // The full width, so long texts wrap before they shrink.
+                  width: constraints.maxWidth,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Semantics(
+                        liveRegion: true,
+                        container: true,
+                        child: Column(
+                          children: [
+                            Text(
+                              viewModel.completionTitle,
+                              style: typography.display,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: ZenSpacing.s8),
+                            Text(
+                              viewModel.completionSummary,
+                              style: typography.body,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: ZenSpacing.sectionGap),
+                      ZenRoundButton(
+                        size: _startAgainButtonSize,
+                        icon: Icons.replay_rounded,
+                        semanticLabel: viewModel.startAgainButtonLabel,
+                        onTap: viewModel.startAgainButtonPressed,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+      ),
+    );
+  }
+}
+
+/// The size of the Start again button: that of a pair of round buttons.
+const _startAgainButtonSize = 80.0;

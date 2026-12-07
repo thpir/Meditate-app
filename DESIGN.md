@@ -10,7 +10,7 @@ The design rules of the Meditate App: what the app looks like, which components 
 
 The design follows the product principles in the PRD (*calm, simple, private, free, offline*). In the UI that means:
 
-1. **Calm.** Soft pastel surfaces, one dark ink color, no shadows, no sharp corners. Motion is slow and gentle; nothing flashes, bounces or shakes. Red appears only as a tiny status dot.
+1. **Calm.** Soft pastel surfaces, one dark ink color, no shadows, no sharp corners. Motion is slow and gentle; nothing flashes, bounces or shakes. Red appears only as a tiny status dot. The one exception is a completed goal (the end of a meditation session): it gets one short burst of colourful confetti (`ZenConfetti`), never looped.
 2. **Round.** Everything is a circle or a pill, framed by a light green ring. This is the app's signature (see [The signature look](#the-signature-look)).
 3. **Few, large controls.** A screen has one main element (an avatar, the water circle, a toggle) and a handful of controls under or beside it. Prefer showing the options (chips) over hiding them, as long as they fit.
 4. **One look everywhere.** Screens are built from the `zen_ui` components. A screen never restyles a component or invents its own colors, sizes or text styles.
@@ -73,6 +73,8 @@ Rules:
 
 **Exception: illustration colors.** `WaterPainter` (in the app, `lib/ui/water_intake/widgets/`) uses four private colors for the water and its white label (`_waterTop`, `_waterBottom`, `_waterBack`, `_lightLabel`), taken one-to-one from its SVG source in `source_images/water_intake_source_files/`. Its ink, wave crest and label font come from the theme. Only an illustration ported from a design file in `source_images/` may do this, with a comment that names the source. Anything users interact with, or that another widget could reuse, gets a `ZenColors` entry.
 
+**Exception: confetti.** `ZenConfetti` draws its particles in the colourful colours of the `confetti` package by default: a completed goal may be festive (P9). It doesn't name a colour itself. A calmer burst passes its own `colors`, taken from `ZenColors`.
+
 **Material parts.** `ZenTheme.materialTheme()` maps the tokens onto the Material `ColorScheme` (`primary` is ink, `error` is attention, and so on) and styles the app bar, snack bar, popup menu, time picker, progress indicator and icons. A Material widget the theme doesn't style yet (a dialog, a switch, a bottom sheet) gets generated colors that don't match. Before you use one, style it in `materialTheme()`, as a proposal.
 
 ### Typography
@@ -133,6 +135,8 @@ The ring widths of circles and pills are part of the component, not spacing: see
 | `ZenRoundButton` | At most 120, its icon `min(size × 0.4, 40)`. A pair of − / + buttons is 80. On Home it fills the height left. |
 | `ZenChip` | The pill is 45 tall, centred in a tap area of 48 |
 | `ZenProgressRing` | At most 300 |
+| `ZenConfetti` particles | Soft ovals from 10 × 7 to 18 × 12 (`ZenConfetti.minimumParticleSize`, `maximumParticleSize`) |
+| Start again button in the session's completion view | A `ZenRoundButton` of 80, the size of a − / + pair |
 | `ZenBarChart` | Fills its parent; 240 high (`ZenBarChart.defaultHeight`) when the height is unbounded. A bar is 60% of its slot, at most 40 wide, and at least a quarter of its width high. On the Meditation history screen it is at least 240 high in portrait. |
 | Avatar in the Pick an avatar grid | 40% of the screen width, at most 160. Its selected badge is a quarter of that. |
 | Icons in app bars and pills | 24 (the default) |
@@ -154,12 +158,15 @@ Circular components take their diameter as `size` and derive everything else fro
 | Press | `press` (100 ms) | Linear | The pressed overlay fading in and out |
 | Value change | `valueChange` (900 ms) | `ZenMotion.rise` | Water level after + or − |
 | Intro | `intro` (2500 ms), starts after `introDelay` (300 ms) | `ZenMotion.rise` | Water rising when the screen opens |
+| View change | `viewChange` (500 ms) | `ZenMotion.rise` | The session's timer ring cross-fading into its completion view (`AnimatedSwitcher`) |
+| Celebration | `celebration` (1500 ms of new particles, which then drift down for a few seconds) | — | `ZenConfetti` at the end of a session |
 | Ambient loop | 2.4 to 6.5 s per cycle | — | Waves, bubbles and the pulsing drop in `WaterPainter` |
 | Shared element | Flutter default | — | `Hero(tag: 'avatar')` from Home to the session |
 
 Rules:
 - Animate a component's state change with `AnimatedContainer` and `AnimatedDefaultTextStyle` in `ZenMotion.stateChange`. `ZenRingedCircle` and `ZenRingedPill` already do this for the selected state.
 - Ambient loops belong only in illustrations.
+- Confetti (`ZenConfetti`) only marks a completed goal, once: never as decoration, never looped.
 - Anything longer than a state change must respect the system setting to remove animations: read `MediaQuery.maybeDisableAnimationsOf(context)` and jump to the end state (see `WaterIntakeView`).
 - The tag `'avatar'` is taken: use a new `Hero` tag only for another element that really moves between two screens.
 
@@ -178,6 +185,7 @@ Use Material icons from `material_ui`, in ink (or `onInk` on ink). Prefer the `_
 | Meditation sound | `Icons.music_note_rounded` |
 | Name | `Icons.self_improvement_rounded` |
 | Start, pause | `Icons.play_arrow_rounded`, `Icons.pause_rounded` |
+| Start again (a session that ended) | `Icons.replay_rounded` |
 | Add, remove | `Icons.add_rounded`, `Icons.remove_rounded` |
 | Start time, end time | `Icons.wb_sunny_outlined`, `Icons.nights_stay_outlined` |
 | Selected | `Icons.check` |
@@ -249,6 +257,7 @@ All components live in [`packages/zen_ui/lib/src/components`](packages/zen_ui/li
 | A check mark on a chosen item that isn't an avatar | `ZenSelectedBadge` |
 | Progress of a timer, with content inside | `ZenProgressRing` |
 | Values per day or category, compared as bars (minutes per day of a week) | `ZenBarChart` |
+| A short celebration when a goal is reached (a session ran to its end) | `ZenConfetti`, over the screen |
 | "This keeps running in the background" on an icon | `ZenIconButton(badgeVisible: true)`, or `ZenBadge` around another child |
 | Loading inside a screen | `ZenSpinner` |
 | Waiting for app-wide data at start | `ZenLoadingScreen` |
@@ -363,6 +372,23 @@ A bar chart whose bars are ringed pills standing on the baseline, with round axi
 - **Layout:** it fills its parent, so give it a height: `Expanded` in a `Column`, or a `SizedBox`. See the Meditation history screen in [Screen layout](#screen-layout).
 - **Accessibility:** each bar, with its texts, is one screen-reader item read as its `semanticLabel`: say the label and the value in words, and what the highlight means ("Thursday 3 December, today: 12 minutes"). The axis isn't read.
 
+### `ZenConfetti`
+
+One short burst of confetti that marks a completed goal: soft oval particles that spread out from the top centre and drift down slowly. [`zen_confetti.dart`](packages/zen_ui/lib/src/components/zen_confetti.dart)
+- **Use for:** the moment a goal is reached, such as the end of a meditation session. Never as decoration, and never for something the user does often.
+- **Parameters:**
+  - `active`: whether the goal is reached. Each change from false to true plays one burst, and so does a confetti that starts out active.
+  - `alignment`: where the burst starts (default `Alignment.topCenter`).
+  - `colors`: the particle colours. The default, null, uses the colourful colours of the [`confetti`](https://pub.dev/packages/confetti) package; pass colours from `ZenColors` for a calmer burst.
+- **Look:**
+  - Particles are ovals of 10 × 7 to 18 × 12.
+  - One burst of `ZenMotion.celebration` (1500 ms): explosive, blast force 3 to 12, gravity 0.06, drag 0.06, 8 particles per emission at a frequency of 0.06, about 50 in all. It never loops.
+  - The tuning is fixed in the component, so every celebration looks the same.
+- **Layout:** it fills its parent. Put it over the screen in a `Stack` with `Positioned.fill`, under controls that must stay on top (such as `ZenBackButton`).
+- **Motion:** with animations turned off it draws nothing, and a burst asked for then is skipped, not played later.
+- **Accessibility:** taps go through it, and screen readers skip it. The screen announces the goal itself, such as with a live region.
+- **Tests:** it has no golden, because its particles are random and move by the wall clock. Its widget test checks when it plays and with which look.
+
 ### `ZenBadge`
 
 A small red dot inside the top-right corner of its child, where an icon leaves space, so it doesn't cover the icon. [`zen_badge.dart`](packages/zen_ui/lib/src/components/zen_badge.dart)
@@ -428,7 +454,7 @@ Scaffold(
 ```
 
 - **Home** has no title and no back arrow: `ZenAppBar(leading: HomeMenuButton(), actions: [...])`. The menu is a `PopupMenuButton` with an ink icon; the theme gives it the white surface and radius.
-- **The meditation session** has no app bar, so the avatar can fill the screen: a `ZenBackButton` floats at the top left inside the `SafeArea`.
+- **The meditation session** has no app bar, so the avatar can fill the screen: a `ZenBackButton` floats at the top left inside the `SafeArea`, above a `ZenConfetti` that fills the screen.
 - Shortcuts to other features go in `actions`, with `badgeVisible: true` when that feature runs in the background.
 
 ### Screen layout
@@ -456,6 +482,10 @@ Scaffold(
 - **Controls** go in a `Column` of at most `ZenSizes.maxContentWidth` (`ConstrainedBox`), with `crossAxisAlignment: CrossAxisAlignment.stretch`. A section is a `heading` label, `ZenSpacing.s8`, then its control; sections are `ZenSpacing.sectionGap` apart.
 - Content that might not fit (landscape controls, settings, grids) scrolls with a `SingleChildScrollView`.
 - **A chart screen** (Meditation history) has no square main element. In portrait, the week switcher (‹ and › `ZenIconButton`s around the week in `heading`) sits on top, the `ZenBarChart` fills the height that is left, and the total sits `ZenSpacing.sectionGap` below it in `display`. The chart is at least `ZenBarChart.defaultHeight` high: when large text leaves less, the screen scrolls instead (`LayoutBuilder` › `SingleChildScrollView` › `ConstrainedBox(minHeight: constraints.maxHeight)` › `IntrinsicHeight` › `Column`, with the chart in `Expanded` › `SizedBox(height: ZenBarChart.defaultHeight)`). In landscape, the chart keeps the full height on the left, and the switcher and the total sit on the right, in a `SingleChildScrollView`.
+- **A completion view** (the end of a meditation session) replaces a screen's controls in place, without a dialog or a new route.
+  - **Content.** "Well done, {name}" in `display`, `ZenSpacing.s8`, the summary in `body` ("You meditated for 15 minutes"), `ZenSpacing.sectionGap`, then a `ZenRoundButton` of 80 (`Icons.replay_rounded`, "Start again"). The title and the summary are one `Semantics(liveRegion: true)`.
+  - **Motion.** The controls cross-fade into it with an `AnimatedSwitcher` in `ZenMotion.viewChange` with `ZenMotion.rise` (no fade with animations turned off), and `ZenConfetti` bursts over the screen at the same moment.
+  - **Layout.** The main element (the avatar) stays outside the switcher, so its `Hero` is never duplicated. In portrait the view takes the space under the avatar, never over it; in landscape, the controls' half. It fills that space and scales down with `FittedBox(fit: BoxFit.scaleDown)` when large text doesn't fit, wrapping long text first.
 - Never use fixed pixel positions or a size based on the whole screen when a `LayoutBuilder` can give the space that is really available.
 
 ### Feedback
@@ -464,6 +494,7 @@ Scaffold(
 - **Text that needs fixing** while the user types: `ZenTextField(errorText: …)`, one plain sentence that says how to fix it.
 - **A lasting problem** (e.g. notifications blocked): a `note` text, centred, under the element it concerns, as long as the problem lasts.
 - **State** (on, selected) shows in the component itself (ink fill), not in a message.
+- **A completed goal** (a session that ran to its end): a completion view in the screen itself, with `ZenConfetti` (see [Screen layout](#screen-layout)).
 - Don't use dialogs for information. A picker (`showTimePicker`) is fine for input.
 
 ## Accessibility
@@ -474,6 +505,7 @@ Scaffold(
 - **Never rely on color alone.** The red dot always comes with a tooltip or label that says the same.
 - **Meaningful drawings** get `Semantics(image: true, label: …)` with the value they show.
 - **Charts:** every bar of a `ZenBarChart` gets a `semanticLabel` that says its label and value in words. A text that changes after a tap elsewhere, such as the week between ‹ and ›, is a `Semantics(liveRegion: true)`, so it is announced.
+- **Something that happens by itself**, such as the end of a session, is announced with a `Semantics(liveRegion: true)` around its text. Decoration such as `ZenConfetti` isn't read.
 - **Motion:** respect the setting to remove animations (see [Motion](#motion)).
 - **Text size:** layouts must survive a larger system text size; check with Widgetbook's text-scale addon. Inside a fixed circle, scale the content down with `FittedBox(fit: BoxFit.scaleDown)`. Only text that is part of an illustration (the percentage in `WaterPainter`) may ignore text scaling.
 - **Tap targets:** make the whole visible shape tappable (`ZenPressable` does), and keep it at least `ZenSizes.minTapTarget`. When the look must stay smaller, add invisible margin to the tap area, as `ZenChip` does.
@@ -539,6 +571,7 @@ How a proposal moves on:
 | P6 | Focus border always canvas, also on a selected control | *Adopted* 2026-12-06 |
 | P7 | `ZenBarChart`: a bar chart with ringed-pill bars, for the meditation history | *Adopted* 2026-12-06. Changed by the developer: the bars stand square on the baseline (a pill sunk below it) and are at least half their top's radius high, and the labels and value labels shrink as a group to one size. A highlighted bar without a value shows nothing, so the history screen highlights today only once it has minutes. See [`ZenBarChart`](#zenbarchart). |
 | P8 | A `ZenIconButton` without `onPressed` at `ZenOpacity.disabled` (40%) | *Adopted* 2026-12-06, as proposed. See [`ZenIconButton`](#zeniconbutton). |
+| P9 | A completion view at the end of a meditation session, with a burst of confetti (`ZenConfetti`), for KL-02 | *Adopted* 2026-12-07. Changed by the developer: the confetti is colourful by default (the `confetti` package's colours) instead of the Zen palette, which a screen can still pass as `colors`; the ring cross-fades into the completion view in 500 ms (the new `ZenMotion.viewChange`) instead of 900. See [`ZenConfetti`](#zenconfetti) and the completion view in [Screen layout](#screen-layout). |
 
 ## Widgetbook
 

@@ -1,0 +1,205 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:meditate_app/data/repositories/meditation_history_repository.dart';
+import 'package:meditate_app/data/repositories/meditation_session_repository.dart';
+import 'package:meditate_app/data/repositories/user_preferences.dart';
+import 'package:meditate_app/domain/models/meditation_duration.dart';
+import 'package:meditate_app/domain/models/meditation_sound.dart';
+import 'package:meditate_app/ui/meditation_session/view_model/meditation_session_view_model.dart';
+import 'package:meditate_app/ui/meditation_session/widgets/meditation_session_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zen_ui/zen_ui.dart';
+
+import '../../data/services/fake_database_service.dart';
+import '../../data/services/fake_device_services.dart';
+
+// testWidgets runs on fake time, so tester.pump(duration) drives the
+// session's one-second timer without waiting.
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  /// A 5-minute session on fake services. It starts by itself.
+  Future<MeditationSessionViewModel> startSession(WidgetTester tester) async {
+    final userPrefs = UserPreferences();
+    await tester.pump();
+    return MeditationSessionViewModel(
+      userPrefs,
+      MeditationSessionRepository(
+        sound: MeditationSound.none,
+        audioService: FakeAudioService(),
+        screenWakeService: FakeScreenWakeService(),
+        vibrationService: FakeVibrationService(),
+      ),
+      MeditationHistoryRepository(databaseService: FakeDatabaseService()),
+      duration: MeditationDuration.min5,
+    );
+  }
+
+  /// A phone of 412 × 915. On a smaller screen the test font, which is
+  /// larger than Nunito, overflows the timer ring.
+  const phone = Size(412, 915);
+
+  Future<void> pumpBody(
+    WidgetTester tester,
+    MeditationSessionViewModel viewModel, {
+    Size size = phone,
+    double textScale = 1,
+    bool animationsOff = false,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: viewModel,
+        child: MaterialApp(
+          theme: ZenTheme.materialTheme(),
+          builder:
+              (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(textScale),
+                  disableAnimations: animationsOff,
+                ),
+                child: child!,
+              ),
+          home: const Scaffold(body: SessionBody()),
+        ),
+      ),
+    );
+  }
+
+  /// Disposes [viewModel] and lets its pending timer tick run out.
+  Future<void> endTest(
+    WidgetTester tester,
+    MeditationSessionViewModel viewModel,
+  ) async {
+    await tester.pumpWidget(const SizedBox());
+    await viewModel.dispose();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  /// Lets the cross-fade between the ring and the completion view run to
+  /// its end, after the frame that switched them. An animation only counts
+  /// as done in a frame after its end time, and the switcher drops the
+  /// faded-out child then.
+  Future<void> finishCrossFade(WidgetTester tester) async {
+    await tester.pump(ZenMotion.viewChange);
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+
+  bool confettiActive(WidgetTester tester) =>
+      tester.widget<ZenConfetti>(find.byType(ZenConfetti)).active;
+
+  final ring = find.byType(ZenProgressRing);
+  final title = find.text('Well done');
+  final summary = find.text('You meditated for 5 minutes');
+  // A semantics finder needs the test binding, so it is made per test.
+  Finder startAgain() => find.bySemanticsLabel('Start again');
+
+  testWidgets('the ring gives way to the completion view at the end', (
+    tester,
+  ) async {
+    final viewModel = await startSession(tester);
+    await pumpBody(tester, viewModel);
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(ring, findsOneWidget);
+    expect(title, findsNothing);
+    expect(confettiActive(tester), isFalse);
+
+    await tester.pump(const Duration(minutes: 5));
+    await finishCrossFade(tester);
+
+    expect(ring, findsNothing);
+    expect(title, findsOneWidget);
+    expect(summary, findsOneWidget);
+    expect(startAgain(), findsOneWidget);
+    expect(confettiActive(tester), isTrue);
+
+    await endTest(tester, viewModel);
+  });
+
+  testWidgets('start again brings back the ring and a new run', (tester) async {
+    final viewModel = await startSession(tester);
+    await tester.pump(const Duration(minutes: 5));
+    await pumpBody(tester, viewModel);
+
+    await tester.tap(startAgain());
+    // The view model notifies; this frame switches back to the ring.
+    await tester.pump();
+    await finishCrossFade(tester);
+
+    expect(ring, findsOneWidget);
+    expect(title, findsNothing);
+    expect(confettiActive(tester), isFalse);
+    expect(viewModel.isPlaying, isTrue);
+
+    await endTest(tester, viewModel);
+  });
+
+  testWidgets('the end of the session is announced', (tester) async {
+    final viewModel = await startSession(tester);
+    await tester.pump(const Duration(minutes: 5));
+    await pumpBody(tester, viewModel);
+
+    expect(
+      find.ancestor(
+        of: title,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && widget.properties.liveRegion == true,
+        ),
+      ),
+      findsOneWidget,
+    );
+
+    await endTest(tester, viewModel);
+  });
+
+  testWidgets('with animations off, the completion view appears at once', (
+    tester,
+  ) async {
+    final viewModel = await startSession(tester);
+    await pumpBody(tester, viewModel, animationsOff: true);
+    await tester.pump(const Duration(seconds: 2));
+
+    // Without the fade, the ring is gone in the frame that ends the session.
+    await tester.pump(const Duration(minutes: 5));
+
+    expect(ring, findsNothing);
+    expect(title, findsOneWidget);
+
+    await endTest(tester, viewModel);
+  });
+
+  for (final (name, size) in [
+    ('portrait', const Size(360, 640)),
+    ('landscape', const Size(640, 360)),
+  ]) {
+    for (final textScale in [1.0, 2.0]) {
+      testWidgets(
+        'the completion view fits in $name at text scale $textScale',
+        (tester) async {
+          final viewModel = await startSession(tester);
+          await tester.pump(const Duration(minutes: 5));
+          await pumpBody(tester, viewModel, size: size, textScale: textScale);
+          await tester.pump();
+
+          expect(tester.takeException(), isNull);
+          expect(title, findsOneWidget);
+          expect(startAgain(), findsOneWidget);
+          if (name == 'portrait') {
+            // Under the avatar, never over it.
+            expect(
+              tester.getRect(title).top,
+              greaterThanOrEqualTo(kToolbarHeight + size.height * .65),
+            );
+          }
+
+          await endTest(tester, viewModel);
+        },
+      );
+    }
+  }
+}

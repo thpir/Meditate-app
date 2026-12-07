@@ -23,18 +23,19 @@ void main() {
   /// The clock the view model reads when a run starts.
   var now = DateTime(2026, 12, 6, 8, 30);
 
-  MeditationSessionViewModel createViewModel() => MeditationSessionViewModel(
-    UserPreferences(),
-    MeditationSessionRepository(
-      sound: MeditationSound.birds,
-      audioService: audio,
-      screenWakeService: screenWake,
-      vibrationService: vibration,
-    ),
-    MeditationHistoryRepository(databaseService: database),
-    duration: MeditationDuration.min5,
-    now: () => now,
-  );
+  MeditationSessionViewModel createViewModel({UserPreferences? userPrefs}) =>
+      MeditationSessionViewModel(
+        userPrefs ?? UserPreferences(),
+        MeditationSessionRepository(
+          sound: MeditationSound.birds,
+          audioService: audio,
+          screenWakeService: screenWake,
+          vibrationService: vibration,
+        ),
+        MeditationHistoryRepository(databaseService: database),
+        duration: MeditationDuration.min5,
+        now: () => now,
+      );
 
   /// Disposes [viewModel] and lets its pending timer tick run out.
   Future<void> disposeViewModel(
@@ -133,6 +134,7 @@ void main() {
 
     await tester.pump(const Duration(minutes: 5));
 
+    expect(viewModel.isCompleted, isTrue);
     expect(viewModel.isPlaying, isFalse);
     expect(viewModel.timePassed, '00:00');
     expect(viewModel.progress, 0);
@@ -147,6 +149,82 @@ void main() {
     ]);
 
     await disposeViewModel(tester, viewModel);
+  });
+
+  group('completion view', () {
+    testWidgets('shows only once the session has run to its end', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      var notifiedCompleted = false;
+      viewModel.addListener(() => notifiedCompleted |= viewModel.isCompleted);
+      await tester.pump(const Duration(minutes: 2));
+      expect(viewModel.isCompleted, isFalse);
+
+      viewModel.playButtonPressed();
+      await tester.pump(const Duration(minutes: 10));
+      expect(viewModel.isCompleted, isFalse);
+
+      viewModel.playButtonPressed();
+      await tester.pump(const Duration(minutes: 3));
+      expect(viewModel.isCompleted, isTrue);
+      expect(notifiedCompleted, isTrue);
+
+      await disposeViewModel(tester, viewModel);
+    });
+
+    testWidgets('is titled with the name and sums up the session', (
+      tester,
+    ) async {
+      final userPrefs = UserPreferences();
+      await tester.pump();
+      userPrefs.name = 'Alex';
+      final viewModel = createViewModel(userPrefs: userPrefs);
+      await tester.pump();
+
+      expect(viewModel.completionTitle, 'Well done, Alex');
+      expect(viewModel.completionSummary, 'You meditated for 5 minutes');
+      expect(viewModel.startAgainButtonLabel, 'Start again');
+
+      userPrefs.name = '  ';
+      expect(viewModel.completionTitle, 'Well done');
+
+      await disposeViewModel(tester, viewModel);
+    });
+
+    testWidgets('start again hides it and starts a new run', (tester) async {
+      final viewModel = createViewModel();
+      await tester.pump();
+      await tester.pump(const Duration(minutes: 5));
+      now = DateTime(2026, 12, 6, 9);
+
+      viewModel.startAgainButtonPressed();
+      await tester.pump(const Duration(seconds: 3));
+
+      expect(viewModel.isCompleted, isFalse);
+      expect(viewModel.isPlaying, isTrue);
+      expect(viewModel.timePassed, '00:03');
+      expect(audio.calls.last, 'play');
+
+      await tester.pump(const Duration(minutes: 2));
+      await disposeViewModel(tester, viewModel);
+
+      expect(database.sessions.map((session) => session.startedAt), [
+        DateTime(2026, 12, 6, 8, 30),
+        DateTime(2026, 12, 6, 9),
+      ]);
+    });
+
+    testWidgets('leaving from it records nothing more', (tester) async {
+      final viewModel = createViewModel();
+      await tester.pump();
+      await tester.pump(const Duration(minutes: 5));
+
+      await disposeViewModel(tester, viewModel);
+
+      expect(database.sessions, hasLength(1));
+      expect(vibration.patterns, hasLength(1));
+    });
   });
 
   testWidgets('dispose closes the session and stops the timer', (tester) async {

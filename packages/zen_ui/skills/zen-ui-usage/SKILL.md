@@ -30,7 +30,7 @@ The theme puts screens and app bars on the lavender canvas, sets Nunito, and sty
 | A text style | `ZenTheme.of(context).typography` (`display` 28, `title` 24, `value` 20, `heading` 18, `control` 16, `body` 16, `chip` 14, `note` 14, `caption` 12) | `TextStyle(fontSize: …)`, `fontFamily: 'Nunito'` |
 | A gap or padding | `ZenSpacing` (`s4` … `s48`, or the aliases `screenPadding`, `listScreenPadding`, `mainGap`, `sectionGap`, `stackGap`, `pairGap`, `chipGap`, `buttonPairGap`, and `chipRunSpacing` for the `runSpacing` of chips) | other numbers |
 | A corner radius | `ZenRadii.pillOuter`, `pillInner`, `menu` | `BorderRadius.circular(…)` |
-| A duration or curve | `ZenMotion.stateChange` (200 ms), `valueChange`, `intro`, `introDelay`, `rise` | other durations |
+| A duration or curve | `ZenMotion.stateChange` (200 ms), `valueChange`, `viewChange` (500 ms, one view giving way to another), `intro`, `introDelay`, `celebration` (a confetti burst), `rise` | other durations |
 | A size limit | `ZenSizes.maxContentWidth` (400), `minTapTarget` (48), `border` (1), `focusBorder` (2), `badgeDot` (6) | other numbers |
 | An opacity | `ZenOpacity.hint` (0.7), `disabled` (0.4), `pressedOverlay` (0.1) | other opacities |
 
@@ -58,6 +58,7 @@ const SizedBox(height: ZenSpacing.sectionGap);
 | The user's avatar | `ZenAvatar(size:, image:)`; in a picker add `selected:`, `semanticLabel:` and `onTap:` |
 | A circular progress with content inside | `ZenProgressRing(size:, progress:, child:)` |
 | Values per day or category, compared as bars | `ZenBarChart(values:, labels:, valueLabels:, semanticLabels:, highlightedIndex:, axisLabel:)`; give it a height (`Expanded` or `SizedBox`) |
+| A short celebration when a goal is reached (a session ran to its end) | `Positioned.fill(child: ZenConfetti(active: viewModel.isCompleted))` over the screen in a `Stack`; one burst each time `active` turns true, colourful unless you pass `colors`. Never as decoration. |
 | "This keeps running in the background" on an icon | `badgeVisible: true` on `ZenIconButton`, or `ZenBadge` |
 | Loading inside a screen | `ZenSpinner()`, centred |
 | Waiting for app-wide data at start | `ZenLoadingScreen()` |
@@ -115,11 +116,12 @@ The components label themselves. The screen still has to:
 - give every `ZenRoundButton` a `semanticLabel` that says the action, e.g. "Add 200 ml";
 - give a `ZenToggleCircle` a `semanticLabel` that names what it switches;
 - give a tappable `ZenAvatar` a `semanticLabel` (the avatar's name);
-- give every bar of a `ZenBarChart` a `semanticLabel` with its label and value in words, e.g. "Monday 30 November: 15 minutes".
+- give every bar of a `ZenBarChart` a `semanticLabel` with its label and value in words, e.g. "Monday 30 November: 15 minutes";
+- announce a goal that `ZenConfetti` celebrates with a `Semantics(liveRegion: true)` around its text: the confetti itself isn't read.
 
 ## Changing zen_ui itself
 
-zen_ui lives in `packages/zen_ui` of the app's repository. It depends on `flutter` and `material_ui` only and must never import the app (`package:meditate_app`), domain types or English app strings: labels are parameters.
+zen_ui lives in `packages/zen_ui` of the app's repository. It depends on `flutter`, `material_ui` and `confetti` (for `ZenConfetti`) only and must never import the app (`package:meditate_app`), domain types or English app strings: labels are parameters.
 
 **When a feature needs a component that doesn't exist yet, or a look DESIGN.md doesn't define (a state, color, size or Material part): stop the feature.** Design it first as a proposal: add it to DESIGN.md › Proposed with the next free number, and build a mock-up in `widgetbook/lib/proposed.dart` with `ProposalPage` and `ProposalCompare`. Then ask the developer for approval, saying what the feature needs and where to see the mock-up (Widgetbook, folder "Proposed"), and wait. Don't add it to zen_ui or use it in a screen before approval.
 

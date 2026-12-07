@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Added `ZenConfetti`: one short burst of oval confetti from the top centre each time `active` turns true, colourful by default (pass `colors` for a calmer burst), never looped, letting taps through, left out of semantics, and drawing nothing with animations turned off. The package now depends on `confetti`.
+- Added `ZenMotion.viewChange` (500 ms), for one view of a screen giving way to another, and `ZenMotion.celebration` (1500 ms), the length of a confetti burst.
+
 ## 0.3.0
 
 - Added `ZenBarChart`: a bar chart whose bars are compact ringed pills standing square on the baseline, one highlighted in ink, with round axis steps, labels that shrink together to one size, one screen-reader item per bar, and bars that rise in `ZenMotion.valueChange`.

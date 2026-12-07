@@ -4,7 +4,7 @@
 |---|---|
 | **Product** | Meditate App |
 | **Product version** | 0.5.0+7 |
-| **Last updated** | 2026-12-06 |
+| **Last updated** | 2026-12-07 |
 | **Owner** | thpir |
 | **Related documents** | [ARCHITECTURE.md](ARCHITECTURE.md) (code structure, conventions) · [DESIGN.md](DESIGN.md) (design system) · [README.md](README.md) (overview, screens) · [CHANGELOG.md](CHANGELOG.md) (release history) |
 
@@ -55,7 +55,7 @@ A free Android app that does a few things well:
 | User group | What they need | How the app serves them today |
 |---|---|---|
 | Meditation beginners | An easy, non-intimidating way to start | Pick a duration and a sound, tap play. No courses or jargon. |
-| Experienced meditators | A distraction-free timer for unguided practice | Minimal session screen, a looping sound or silence, vibration at the end |
+| Experienced meditators | A distraction-free timer for unguided practice | Minimal session screen, a looping sound or silence, vibration and a short completion view at the end |
 | Wellness / habit seekers | Simple tools to build healthy daily routines | Meditation and daily water tracking side by side |
 | Busy professionals | Short sessions that fit into a workday, and a reminder to get up from the desk | Sessions from 5 minutes, one-tap water logging, stand-up reminders during working hours |
 
@@ -215,15 +215,27 @@ Every user choice is stored on the device right away and restored on the next la
 **FR-SES-07 · End of session**
 When the elapsed time reaches the total duration:
 - The timer and the sound stop.
-- The elapsed time resets to `00:00`, the ring empties and the play icon is shown.
+- The circular control gives way to the completion view (FR-SES-09), and a burst of confetti falls over the screen (FR-SES-10).
 - If the device has a vibrator, it vibrates with the pattern 400 ms on, 200 ms off, 400 ms on, 200 ms off, 800 ms on.
-- The user stays on the session screen. Tapping play starts a new run with the same duration and sound.
+- The user stays on the session screen.
 - The completed session is recorded in the meditation history with its full duration (FR-HIS-01).
 
 **FR-SES-08 · Leaving a session**
 - The back arrow (top left) or the system back gesture returns to Home at any time, without confirmation.
 - Leaving stops the timer and the sound immediately, and the session can't be resumed.
 - The time that went by, without the time it was paused, is recorded in the meditation history when it is at least 1 minute (FR-HIS-01).
+
+**FR-SES-09 · Completion view**
+- At the end of a session (FR-SES-07), the circular control cross-fades in half a second into a completion view. In portrait it sits under the avatar, in landscape to the right of it. The avatar stays where it is.
+- The view reads "Well done, {name}" (or "Well done" with an empty name) and "You meditated for {N} minutes", the session's duration, e.g. "You meditated for 15 minutes".
+- A round button with a replay icon starts a new run with the same duration and sound: the timer starts again at `00:00`, the sound plays, and the circular control comes back.
+- The back arrow returns to Home as before (FR-SES-08). The session was already recorded at its end, so leaving from the completion view records nothing more.
+- With large text, the view's content shrinks to fit the space it has.
+
+**FR-SES-10 · Confetti**
+- When the completion view appears, one burst of colourful, oval confetti starts at the top of the screen and drifts down over it for a few seconds. It doesn't repeat, and it doesn't block taps.
+- Starting again and reaching the end once more gives a new burst.
+- With the system setting to remove animations, there is no confetti, and the completion view appears without the cross-fade.
 
 ### 7.4 Water intake (FR-WAT)
 
@@ -382,7 +394,7 @@ The water alert works like the stand-up alert (FR-STA), with its own settings, i
 *Source: `lib/ui/meditation_history/`, `lib/data/repositories/meditation_history_repository.dart`, `lib/data/services/database_service.dart`, `lib/ui/meditation_session/view_model/meditation_session_view_model.dart` (recording)*
 
 **FR-HIS-01 · Recording sessions**
-- A run of a session starts when its timer starts at `00:00` and ends when the session ends (FR-SES-07) or the user leaves the session screen (FR-SES-08, also by tapping a water reminder, FR-WAL-06). Pausing and resuming stays within the same run. After the end, tapping play starts a new run, which is recorded on its own.
+- A run of a session starts when its timer starts at `00:00` and ends when the session ends (FR-SES-07) or the user leaves the session screen (FR-SES-08, also by tapping a water reminder, FR-WAL-06). Pausing and resuming stays within the same run. After the end, the replay button in the completion view (FR-SES-09) starts a new run, which is recorded on its own.
 - When a run ends, the app records when it started (local date and time), how long it ran without the time it was paused, and the duration the user chose. A completed run is recorded with its full duration.
 - A run shorter than 1 minute isn't recorded, so opening and closing a session by accident adds nothing.
 - Recorded sessions are kept on the device (section 8) until the app's data is cleared or the app is uninstalled.
@@ -479,14 +491,15 @@ Fallback behaviour:
 - **NFR-A11Y-02** The water animation respects the system setting to remove animations.
 - **NFR-A11Y-03** The Stand-up alert screen has screen-reader labels: the circle is announced as the toggle button "Stand-up alert" with its on/off state, the time fields read e.g. "From 08:00", and the interval chips announce their selected state. The standing-person icon on Home has the tooltip "Stand-up alert", or "Stand-up alert (on)" while the alert is on. The alert badge (FR-HOME-08) isn't announced separately: the tooltip carries the on state.
 - **NFR-A11Y-04** The Water alert screen has the same screen-reader labels as the Stand-up alert screen: the circle is announced as the toggle button "Water alert" with its on/off state, the time fields read e.g. "From 08:00", and the interval chips announce their selected state. The bell icon on Water intake has the tooltip "Water alert".
-- **NFR-A11Y-05** Home, the session, Pick an avatar and the back buttons have screen-reader labels: the play button on Home reads "Start meditation"; the play/pause button in the session reads "Pause" while the session runs and "Play" while it is paused (also shown as a tooltip on long press); every back arrow reads "Back"; on Pick an avatar, each avatar is a button named after the avatar (e.g. "Luna") that announces whether it is selected.
+- **NFR-A11Y-05** Home, the session, Pick an avatar and the back buttons have screen-reader labels: the play button on Home reads "Start meditation"; the play/pause button in the session reads "Pause" while the session runs and "Play" while it is paused (also shown as a tooltip on long press); at the end of a session, the completion view's text is announced ("Well done, {name}" and "You meditated for {N} minutes"), its replay button reads "Start again", and the confetti isn't read; every back arrow reads "Back"; on Pick an avatar, each avatar is a button named after the avatar (e.g. "Luna") that announces whether it is selected.
 - **NFR-A11Y-06** The app can be used with a keyboard or switch access: the chips, the round buttons, the alert toggles, the time fields and the avatars on Pick an avatar can be reached with Tab and activated with Enter or Space, next to the text field, dropdowns and icon buttons. The focused control shows a thicker, lavender inner border, also when it is selected or switched on.
 - **NFR-A11Y-07** The chips react to taps in an area 48 pixels tall, the minimum touch target size, while they look 45 pixels tall. The hint text in the name field has a contrast of at least 4.5:1 against the field.
 - **NFR-A11Y-08** The Meditation history screen has screen-reader labels: each day of the chart is one item that reads e.g. "Monday 30 November: 15 minutes", with "today" for today ("Thursday 3 December, today: 12 minutes"), and the axis isn't read. The ‹ and › buttons read "Previous week" and "Next week" and are announced as disabled at the limits (FR-HIS-05). The new week is announced after switching.
+- **NFR-A11Y-09** The session's confetti and the cross-fade into its completion view respect the system setting to remove animations (FR-SES-10).
 
 ### Layout (NFR-LAY)
 
-- **NFR-LAY-01** Home, Meditation session, Water intake, Stand-up alert, Water alert and Meditation history adapt to orientation: content is stacked in portrait and side by side in landscape. Circular elements scale to the available space. In landscape, the Stand-up alert and Water alert settings scroll when they don't fit. On Meditation history, the chart fills the height between the week switcher and the total in portrait, but stays at least 240 pixels tall: when large text leaves less, the screen scrolls. In landscape, the chart keeps the full height on the left, and the week switcher and total sit on the right and scroll when they don't fit.
+- **NFR-LAY-01** Home, Meditation session, Water intake, Stand-up alert, Water alert and Meditation history adapt to orientation: content is stacked in portrait and side by side in landscape. Circular elements scale to the available space. In landscape, the Stand-up alert and Water alert settings scroll when they don't fit. The session's completion view sits under the avatar in portrait and beside it in landscape, and its content shrinks when large text doesn't fit. On Meditation history, the chart fills the height between the week switcher and the total in portrait, but stays at least 240 pixels tall: when large text leaves less, the screen scrolls. In landscape, the chart keeps the full height on the left, and the week switcher and total sit on the right and scroll when they don't fit.
 - **NFR-LAY-02** User settings and Pick an avatar scroll when their content doesn't fit.
 
 ### Power (NFR-PWR)
@@ -502,8 +515,8 @@ These are gaps in the current behaviour. They're listed here so the requirements
 | ID | Limitation | Affects |
 |---|---|---|
 | KL-01 | ~~Completed sessions aren't recorded: there is no history, statistics or streaks.~~ *Implemented* 2026-12-06: sessions are recorded and shown per week in the Meditation history (FR-HIS). Streaks and other statistics aren't part of it. | FR-SES-07, FR-HIS |
-| KL-02 | A session ends without a completion screen or message: the timer silently resets to `00:00`. | FR-SES-07 |
-| KL-03 | There's no end-of-session signal on devices without a vibrator or with vibration turned off, and there's no end sound. | FR-SES-07 |
+| KL-02 | ~~A session ends without a completion screen or message: the timer silently resets to `00:00`.~~ *Implemented* 2026-12-07: a session ends in a completion view with a burst of confetti and a button to start again (FR-SES-09, FR-SES-10). | FR-SES-07, FR-SES-09 |
+| KL-03 | There's no end sound. On devices without a vibrator or with vibration turned off, only the completion view (FR-SES-09) shows that the session ended, which the user doesn't notice with closed eyes. | FR-SES-07 |
 | KL-04 | The timer counts one-second delays instead of measuring real elapsed time, so it can drift during long sessions. | FR-SES-02 |
 | KL-05 | Sessions don't handle the app lifecycle: there's no background audio service and no lock-screen or notification controls, and nothing defines what happens while the app is in the background or the screen is locked. | FR-SES-01, FR-SES-05 |
 | KL-06 | Leaving a session, also by tapping a water reminder, asks for no confirmation, and the session can't be resumed (only its time so far is recorded, FR-HIS-01). | FR-SES-08, FR-WAL-06 |

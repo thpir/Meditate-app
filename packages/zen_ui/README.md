@@ -37,7 +37,7 @@ Column(
 | **Theme** | `ZenTheme.materialTheme()` (the `ThemeData`), `ZenTheme.of(context)` (the tokens), `ZenThemeData` (a `ThemeExtension` with `ZenColors` and `ZenTypography`) |
 | **Tokens** | `ZenColors` (9 role colors and 2 gradients), `ZenTypography` (9 type roles in Nunito), `ZenSpacing`, `ZenRadii`, `ZenMotion`, `ZenSizes`, `ZenOpacity` |
 | **Building blocks** | `ZenRingedCircle`, `ZenRingedPill`: the signature ring and its states (selected, pressed, focus, error); `ZenPressable`: tapping, keyboard focus, disabled and semantics |
-| **Components** | `ZenAppBar`, `ZenIconButton`, `ZenBackButton`, `ZenToggleCircle`, `ZenRoundButton`, `ZenChip`, `ZenDropdown<T>`, `ZenTextField`, `ZenTimeField`, `ZenAvatar`, `ZenSelectedBadge`, `ZenProgressRing`, `ZenBarChart`, `ZenBadge`, `ZenSpinner`, `ZenLoadingScreen` |
+| **Components** | `ZenAppBar`, `ZenIconButton`, `ZenBackButton`, `ZenToggleCircle`, `ZenRoundButton`, `ZenChip`, `ZenDropdown<T>`, `ZenTextField`, `ZenTimeField`, `ZenAvatar`, `ZenSelectedBadge`, `ZenProgressRing`, `ZenBarChart`, `ZenConfetti`, `ZenBadge`, `ZenSpinner`, `ZenLoadingScreen` |
 | **Font** | Nunito Regular, Italic and Bold, registered as `packages/zen_ui/Nunito` |
 
 ## Agent skill
@@ -52,8 +52,8 @@ Run it again after the skill changes. Check the skill with `dart run skills_lint
 
 ## Develop
 
-- The package depends on `flutter` and `material_ui` only. It never imports the app: no domain types, repositories or English app strings (labels are parameters).
+- The package depends on `flutter`, `material_ui` and `confetti` (for `ZenConfetti`) only. It never imports the app: no domain types, repositories or English app strings (labels are parameters).
 - One public widget per file in `lib/src/components/`, exported from `lib/zen_ui.dart`. Every public member has a doc comment (`public_member_api_docs`).
 - A new component, or a look that DESIGN.md doesn't define yet, is a proposal first: design it as a mock-up in `widgetbook/lib/proposed.dart`, ask the developer for approval, and build it here only after approval (see DESIGN.md › Proposed).
-- Run `flutter analyze` and `flutter test` here. The golden tests in `test/goldens/` are made on macOS. After an intended visual change, run `flutter test --update-goldens test/goldens` and review the images. Elsewhere, skip them with `flutter test --exclude-tags golden`.
+- Run `flutter analyze` and `flutter test` here. The golden tests in `test/goldens/` are made on macOS. `ZenConfetti` has no golden, because its particles are random. After an intended visual change, run `flutter test --update-goldens test/goldens` and review the images. Elsewhere, skip them with `flutter test --exclude-tags golden`.
 - Note each change in [CHANGELOG.md](CHANGELOG.md), and update the skill when the public API changes.

@@ -17,6 +17,7 @@ class MeditationSessionViewModel extends ChangeNotifier {
   final MeditationDuration duration;
   var _isPlaying = false;
   var _timePassed = 0;
+  var _isCompleted = false;
   var _disposed = false;
 
   /// When the current run started: set when the timer starts from `00:00`,
@@ -75,12 +76,39 @@ class MeditationSessionViewModel extends ChangeNotifier {
   /// tapping it does.
   String get playButtonTooltip => _isPlaying ? 'Pause' : 'Play';
 
+  /// Whether the session ran to its end and the completion view shows,
+  /// until the user starts again.
+  bool get isCompleted => _isCompleted;
+
+  /// The title of the completion view: "Well done, Alex", or "Well done"
+  /// without a name.
+  String get completionTitle {
+    final name = _userPreferences.name.trim();
+    return name.isEmpty ? 'Well done' : 'Well done, $name';
+  }
+
+  /// The summary of the completion view, such as "You meditated for 15
+  /// minutes".
+  String get completionSummary {
+    final minutes = duration.duration.inMinutes;
+    return 'You meditated for $minutes ${minutes == 1 ? 'minute' : 'minutes'}';
+  }
+
+  /// The screen-reader label of the button that starts the session again.
+  String get startAgainButtonLabel => 'Start again';
+
   void playButtonPressed() {
     if (_isPlaying) {
       _pauseSession();
     } else {
       _startSession();
     }
+  }
+
+  /// Starts a new run with the same duration and sound, from the
+  /// completion view.
+  void startAgainButtonPressed() {
+    _startSession();
   }
 
   Future<void> _initSession() async {
@@ -96,6 +124,7 @@ class MeditationSessionViewModel extends ChangeNotifier {
     if (_timePassed == 0) {
       _runStartedAt = _now();
     }
+    _isCompleted = false;
     _isPlaying = true;
     _session.play();
     notifyListeners();
@@ -112,6 +141,8 @@ class MeditationSessionViewModel extends ChangeNotifier {
       if (_sessionIsOver()) {
         _pauseSession();
         unawaited(_recordRun());
+        // _stopSession() notifies, so the screen shows the completion view.
+        _isCompleted = true;
         _stopSession();
         await _session.signalEnd();
         break;

@@ -1,12 +1,13 @@
 # Changelog
 
-## Next release
+## 0.6.0+8
 
 - Added DESIGN.md.
 - Moved the design system into `zen_ui`, a local package in `packages/zen_ui` with design tokens, a theme that also styles the app bars, snack bars, menus and time picker.
 - Made keyboard focus visible on a selected chip or a switched-on toggle by always drawing the focus border in lavender.
 - Made tapping a water reminder open the Water intake screen, with Home below it, whether the app was closed or already open.
 - Added a Meditation history screen, opened from the Home menu, that records every meditation session of at least a minute in a SQLite database and shows the minutes per day of a week in a bar chart (the new `ZenBarChart`), with a week total and arrows to earlier weeks.
+- Added a completion view at the end of a meditation session, instead of the timer silently resetting to 00:00.
 
 ## 0.5.0+7
 

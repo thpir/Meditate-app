@@ -36,6 +36,20 @@ List<String> _minuteLabels(List<double> minutes) => [
 Widget _chartBox(Widget chart) =>
     _fullWidth(SizedBox(height: 280, child: chart));
 
+/// The palette colours for a calmer [ZenConfetti]: the light ones show on
+/// the canvas, canvas and ink on the white of an avatar photo.
+List<Color> _zenConfettiColors(BuildContext context) {
+  final colors = ZenTheme.of(context).colors;
+  return [
+    colors.highlight,
+    colors.frame,
+    colors.accent,
+    colors.menuSurface,
+    colors.canvas,
+    colors.ink,
+  ];
+}
+
 /// The components of the zen_ui package, in alphabetical order.
 final List<WidgetbookNode> components = [
   WidgetbookComponent(
@@ -227,6 +241,47 @@ final List<WidgetbookNode> components = [
       WidgetbookUseCase(
         name: 'Interval picker',
         builder: (context) => const _IntervalPicker(),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
+    name: 'ZenConfetti',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Default',
+        builder: (context) {
+          final palette = context.knobs.boolean(
+            label: 'Zen palette instead of colourful',
+            initialValue: false,
+          );
+          return SizedBox.expand(
+            child: ZenConfetti(
+              // Switch it off and on to replay the burst.
+              active: context.knobs.boolean(
+                label: 'Active',
+                initialValue: true,
+              ),
+              alignment: context.knobs.object.dropdown<Alignment>(
+                label: 'Alignment',
+                options: const [
+                  Alignment.topCenter,
+                  Alignment.center,
+                  Alignment.bottomCenter,
+                ],
+                labelBuilder: (alignment) => switch (alignment) {
+                  Alignment.topCenter => 'Top centre',
+                  Alignment.center => 'Centre',
+                  _ => 'Bottom centre',
+                },
+              ),
+              colors: palette ? _zenConfettiColors(context) : null,
+            ),
+          );
+        },
+      ),
+      WidgetbookUseCase(
+        name: 'Session complete',
+        builder: (context) => const _SessionComplete(),
       ),
     ],
   ),
@@ -737,6 +792,64 @@ class _StandUpToggleState extends State<_StandUpToggle> {
       label: _active ? 'On' : 'Off',
       semanticLabel: 'Stand-up alert',
       onTap: () => setState(() => _active = !_active),
+    );
+  }
+}
+
+/// The end of a meditation session: the avatar and the completion view,
+/// with [ZenConfetti] bursting over it. Tap Start again to replay the burst.
+class _SessionComplete extends StatefulWidget {
+  const _SessionComplete();
+
+  @override
+  State<_SessionComplete> createState() => _SessionCompleteState();
+}
+
+class _SessionCompleteState extends State<_SessionComplete> {
+  /// A new key per replay gives a fresh, active confetti that bursts.
+  var _bursts = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final typography = ZenTheme.of(context).typography;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(ZenSpacing.s24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ZenAvatar(size: 200, image: _avatarImage(Avatar.values[4])),
+                const SizedBox(height: ZenSpacing.sectionGap),
+                Text(
+                  'Well done, Alex',
+                  style: typography.display,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: ZenSpacing.s8),
+                Text(
+                  'You meditated for '
+                  '${MeditationDuration.min15.duration.inMinutes} minutes',
+                  style: typography.body,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: ZenSpacing.sectionGap),
+                ZenRoundButton(
+                  size: 80,
+                  icon: Icons.replay_rounded,
+                  semanticLabel: 'Start again',
+                  onTap: () => setState(() => _bursts++),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: ZenConfetti(key: ValueKey(_bursts), active: true),
+        ),
+      ],
     );
   }
 }

@@ -21,6 +21,17 @@ abstract final class ZenMotion {
   /// The wait before an [intro] starts.
   static const introDelay = Duration(milliseconds: 300);
 
-  /// The curve of [valueChange] and [intro]: a soft rise that settles slowly.
+  /// One view of a screen giving way to another, such as the session's
+  /// timer ring cross-fading into its completion view.
+  static const viewChange = Duration(milliseconds: 500);
+
+  /// The burst of `ZenConfetti`: how long new particles keep coming. The
+  /// particles then take a few seconds to drift down. The one exception to
+  /// "nothing flashes, bounces or shakes": only to mark a completed goal,
+  /// once.
+  static const celebration = Duration(milliseconds: 1500);
+
+  /// The curve of [valueChange], [intro] and [viewChange]: a soft rise that
+  /// settles slowly.
   static const Curve rise = Cubic(0.22, 0.8, 0.3, 1);
 }

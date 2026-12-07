@@ -23,6 +23,7 @@ Widget  ──▶  ViewModel  ──▶  Repository  ──▶  Service  ──�
 | Audio playback | `just_audio` |
 | Keep the screen awake during a session | `keep_screen_on` (wrapped in `ScreenWakeService`) |
 | End-of-session vibration | `vibration` (wrapped in `VibrationService`) |
+| End-of-session confetti | `confetti`, a dependency of `zen_ui` only, wrapped in its `ZenConfetti` component |
 | Stand-up and water alert notifications | `flutter_local_notifications` (wrapped in `NotificationService`) |
 | Periodic background tasks | `workmanager`, i.e. Android WorkManager (wrapped in `BackgroundTaskService`) |
 | Logging | `logger` (wrapped in `LoggingService`) |
@@ -221,7 +222,7 @@ packages/zen_ui/
 ```
 
 - `main.dart` sets `theme: ZenTheme.materialTheme()`. Screens read colors and type roles with `ZenTheme.of(context)`, use the `Zen*` constants for every other value, and build their layout from the components without restyling them.
-- **Boundary.** `zen_ui` depends on `flutter` and `material_ui` only and never imports the app: no domain enums, repositories or English strings (labels are parameters). Widgets that belong to one feature stay in that feature's `widgets/` folder, built from `zen_ui` parts, such as `WaterIntakeView` and `WaterPainter` in `lib/ui/water_intake/widgets/`.
+- **Boundary.** `zen_ui` depends on `flutter`, `material_ui` and `confetti` (for `ZenConfetti`) only, and never imports the app: no domain enums, repositories or English strings (labels are parameters). Widgets that belong to one feature stay in that feature's `widgets/` folder, built from `zen_ui` parts, such as `WaterIntakeView` and `WaterPainter` in `lib/ui/water_intake/widgets/`.
 - **Font.** Nunito is declared in the package's pubspec, so it is registered as `packages/zen_ui/Nunito`. The type roles and the theme set `package: 'zen_ui'`, so never write `fontFamily: 'Nunito'` yourself.
 - **Lints.** The package uses the app's rules plus `public_member_api_docs`: every public member has a doc comment.
 - **Agent skill.** `skills/zen-ui-usage/SKILL.md` teaches agents to use the package. Install it in the app with `dart run skills@ get zen_ui` (into `.claude/skills` and `.agents/skills`, both ignored by git), and run that again after the skill changes. Check it with `dart run skills_lint@ -d packages/zen_ui/skills`.
@@ -258,7 +259,8 @@ flutter run -d chrome
 | `test/data/repositories/water_intake_repository_test.dart` | Adding and subtracting, persistence across instances, daily reset, `dateKey` format, `isGoalReached` |
 | `test/data/repositories/meditation_session_repository_test.dart` | Sound, screen-awake and vibration calls, including the "None" sound |
 | `test/ui/home/home_view_model_test.dart` | Values from preferences, session arguments, notifying when preferences change, the alert badges and tooltips following the stand-up and water alerts |
-| `test/ui/meditation_session/meditation_session_view_model_test.dart` | Automatic start, counting, pause and resume, the play button's label, end of session, leaving early, recording the session in the history (full duration at the end, the time passed when leaving, nothing under a minute, paused time left out, once per run) |
+| `test/ui/meditation_session/meditation_session_view_model_test.dart` | Automatic start, counting, pause and resume, the play button's label, end of session, the completion view (only at the end, its title with and without a name and its summary, Start again starting a new run, nothing more recorded when leaving from it), leaving early, recording the session in the history (full duration at the end, the time passed when leaving, nothing under a minute, paused time left out, once per run) |
+| `test/ui/meditation_session/meditation_session_screen_test.dart` | The ring giving way to the completion view at the end and coming back on Start again, the confetti active only in the completion view, the end announced as a live region, no fade with animations off, the completion view fitting under the avatar in portrait and in landscape at 1× and 2× text |
 | `test/data/repositories/meditation_history_repository_test.dart` | `weekStart` and `addDays` (Sunday, year boundary, daylight saving), the 1-minute minimum, notifying only after a save, a failed save, minutes per day grouped by start date, the week's bounds, fallbacks on read errors, `firstSessionStart` |
 | `test/ui/meditation_history/meditation_history_view_model_test.dart` | Opening on the current week, minutes and total (rounded, "1 minute"), screen-reader labels with "today", today highlighted only with minutes and only in the current week, the previous and next limits, only the last requested week shown, week labels with the year, reloading on a new session, no listening after dispose |
 | `test/ui/meditation_history/meditation_history_screen_test.dart` | The screen fits in portrait and landscape at 1× and 2× text, the chart keeps at least its default height in portrait and fills the space otherwise, today highlighted, › and ‹ disabled |
@@ -283,7 +285,8 @@ The `zen_ui` package has its own tests in `packages/zen_ui/test/`:
 | `components/zen_states_test.dart` | Disabled (40%, no taps, announced), pressed overlay while a finger is down, keyboard focus (doubled border without a size change, canvas also on a selected control and red in error, Enter activates, never shown after a touch), error (red inner border, green ring, error text announced), the chip's 48-tall tap area, the hint at 70% |
 | `components/zen_app_bar_test.dart` | App bar title, back button that pops with the "Back" tooltip, flat on the canvas; icon button tooltip and badge, disabled at 40% without `onPressed` |
 | `components/zen_bar_chart_test.dart` | Bar heights on the axis, round axis steps without 0, bars square on one baseline, the minimum bar height, bar width rule, empty bars and chart, the highlighted bar in ink, labels that shrink together, one semantics node per bar, rising and jumping without animations |
-| `goldens/zen_goldens_test.dart` | Golden images of every component (the bar chart included), of the disabled, pressed, focus and error states, and of the type roles, with the real font (tag `golden`) |
+| `components/zen_confetti_test.dart` | Playing only when `active` turns true (also at the start, once while it stays true), nothing drawn and no burst saved with animations off, the burst's look (explosive, no loop, oval particles and their sizes, top centre), colourful by default and other colours passed on, taps going through, left out of semantics |
+| `goldens/zen_goldens_test.dart` | Golden images of every component (the bar chart included) except `ZenConfetti`, whose particles are random and move by the wall clock, of the disabled, pressed, focus and error states, and of the type roles, with the real font (tag `golden`) |
 
 Patterns used in the tests:
 - Fake the storage with `SharedPreferences.setMockInitialValues({...})` in `setUp`, using the keys from `SharedPrefsService`, or inject a fake `prefsService` (see `user_preferences_test.dart`).
@@ -293,6 +296,7 @@ Patterns used in the tests:
 - Wait for loading before asserting: `await repository.ready`, or loop until `userPreferences.prefsLoaded` is true.
 - Inject a fixed clock (`now: () => DateTime(...)`) to test date-dependent behaviour.
 - Test timers with `testWidgets`, which runs on fake time, so `await tester.pump(const Duration(seconds: 3))` moves a timer forward without waiting (see `meditation_session_view_model_test.dart`).
+- A screen that shows `ZenConfetti` never settles while the confetti moves (it runs on the wall clock), so don't use `pumpAndSettle` there: pump the durations you need (see `meditation_session_screen_test.dart`).
 - In `zen_ui`, wrap a component in `zenHost(...)` from `test/helpers.dart` (the Zen theme on the canvas), and use `transparentImage` when a component needs an image.
 - Golden tests depend on the platform's text rendering, so they are made on macOS. They load Nunito and the Material icons with `loadZenFonts()`. After an intended visual change, run `flutter test --update-goldens test/goldens` in `packages/zen_ui` and review the new images before committing them. Skip them elsewhere with `--exclude-tags golden`.
 
