@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Added `ZenBarChart`: a bar chart whose bars are compact ringed pills standing square on the baseline, one highlighted in ink, with round axis steps, labels that shrink together to one size, one screen-reader item per bar, and bars that rise in `ZenMotion.valueChange`.
+- `ZenIconButton` without `onPressed` is drawn at `ZenOpacity.disabled`, so a disabled button no longer looks tappable.
+
 ## 0.2.0
 
 - Added the disabled, pressed, keyboard-focus and error states: `ZenPressable` (tapping, focus, Enter and Space, disabled and semantics for every ringed control), `pressed`, `focused` and `error` on `ZenRingedCircle` and `ZenRingedPill`, `enabled` on every ringed control, and `errorText` on `ZenTextField`.

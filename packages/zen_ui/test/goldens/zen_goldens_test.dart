@@ -145,6 +145,10 @@ void main() {
         badgeVisible: true,
         onPressed: () {},
       ),
+      const ZenIconButton(
+        icon: Icons.chevron_right_rounded,
+        tooltip: 'Next week',
+      ),
       const ZenBackButton(),
       const SizedBox.square(dimension: 48, child: ZenSpinner()),
     ]);
@@ -189,6 +193,44 @@ void main() {
         leadingIcon: Icons.self_improvement_rounded,
         hintText: 'Disabled',
         enabled: false,
+      ),
+    ]);
+  });
+
+  testWidgets('bar chart', (tester) async {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    await _gallery(tester, 'bar_chart', size: const Size(420, 560), [
+      // A week with today highlighted.
+      const SizedBox(
+        width: 380,
+        height: 240,
+        child: ZenBarChart(
+          values: [20, 15, 0, 12, 0, 0, 0],
+          labels: days,
+          valueLabels: ['20', '15', '', '12', '', '', ''],
+          highlightedIndex: 3,
+          axisLabel: 'min',
+        ),
+      ),
+      // One long day next to a 1-minute day, and an empty week, narrow.
+      const SizedBox(
+        width: 230,
+        height: 240,
+        child: ZenBarChart(
+          values: [0, 1, 0, 0, 90, 0, 10],
+          labels: days,
+          valueLabels: ['', '1', '', '', '90', '', '10'],
+          axisLabel: 'min',
+        ),
+      ),
+      SizedBox(
+        width: 120,
+        height: 240,
+        child: ZenBarChart(
+          values: List.filled(7, 0),
+          labels: days,
+          axisLabel: 'min',
+        ),
       ),
     ]);
   });

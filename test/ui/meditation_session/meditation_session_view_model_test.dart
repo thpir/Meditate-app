@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meditate_app/data/repositories/meditation_history_repository.dart';
 import 'package:meditate_app/data/repositories/meditation_session_repository.dart';
 import 'package:meditate_app/data/repositories/user_preferences.dart';
 import 'package:meditate_app/domain/models/meditation_duration.dart';
@@ -8,6 +9,7 @@ import 'package:meditate_app/domain/models/meditation_sound.dart';
 import 'package:meditate_app/ui/meditation_session/view_model/meditation_session_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/services/fake_database_service.dart';
 import '../../data/services/fake_device_services.dart';
 
 // testWidgets runs on fake time, so tester.pump(duration) drives the
@@ -16,6 +18,10 @@ void main() {
   late FakeAudioService audio;
   late FakeScreenWakeService screenWake;
   late FakeVibrationService vibration;
+  late FakeDatabaseService database;
+
+  /// The clock the view model reads when a run starts.
+  var now = DateTime(2026, 12, 6, 8, 30);
 
   MeditationSessionViewModel createViewModel() => MeditationSessionViewModel(
     UserPreferences(),
@@ -25,7 +31,9 @@ void main() {
       screenWakeService: screenWake,
       vibrationService: vibration,
     ),
+    MeditationHistoryRepository(databaseService: database),
     duration: MeditationDuration.min5,
+    now: () => now,
   );
 
   /// Disposes [viewModel] and lets its pending timer tick run out.
@@ -42,6 +50,8 @@ void main() {
     audio = FakeAudioService();
     screenWake = FakeScreenWakeService();
     vibration = FakeVibrationService();
+    database = FakeDatabaseService();
+    now = DateTime(2026, 12, 6, 8, 30);
   });
 
   testWidgets('starts by itself and counts up every second', (tester) async {
@@ -164,5 +174,94 @@ void main() {
 
     expect(viewModel.isPlaying, isFalse);
     expect(audio.calls, isNot(contains('play')));
+  });
+
+  group('history', () {
+    testWidgets('a completed session is recorded with its full duration', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump();
+
+      await tester.pump(const Duration(minutes: 5));
+
+      expect(database.sessions, [
+        (
+          startedAt: DateTime(2026, 12, 6, 8, 30),
+          duration: const Duration(minutes: 5),
+          plannedDuration: const Duration(minutes: 5),
+        ),
+      ]);
+
+      await disposeViewModel(tester, viewModel);
+      expect(database.sessions, hasLength(1));
+    });
+
+    testWidgets('leaving after a minute records the time that went by', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump(const Duration(seconds: 90));
+
+      await disposeViewModel(tester, viewModel);
+
+      expect(database.sessions, [
+        (
+          startedAt: DateTime(2026, 12, 6, 8, 30),
+          duration: const Duration(seconds: 90),
+          plannedDuration: const Duration(minutes: 5),
+        ),
+      ]);
+    });
+
+    testWidgets('leaving within a minute records nothing', (tester) async {
+      final viewModel = createViewModel();
+      await tester.pump(const Duration(seconds: 59));
+
+      await disposeViewModel(tester, viewModel);
+
+      expect(database.sessions, isEmpty);
+    });
+
+    testWidgets('paused time is not counted and the start time is kept', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump(const Duration(seconds: 40));
+      viewModel.playButtonPressed();
+      await tester.pump(const Duration(minutes: 3));
+      now = DateTime(2026, 12, 6, 8, 34);
+      viewModel.playButtonPressed();
+      await tester.pump(const Duration(seconds: 30));
+
+      await disposeViewModel(tester, viewModel);
+
+      expect(database.sessions, [
+        (
+          startedAt: DateTime(2026, 12, 6, 8, 30),
+          duration: const Duration(seconds: 70),
+          plannedDuration: const Duration(minutes: 5),
+        ),
+      ]);
+    });
+
+    testWidgets('playing again after the end records a new session', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump();
+      await tester.pump(const Duration(minutes: 5));
+      now = DateTime(2026, 12, 6, 9);
+
+      viewModel.playButtonPressed();
+      await tester.pump(const Duration(minutes: 2));
+      await disposeViewModel(tester, viewModel);
+
+      expect(database.sessions.map((session) => session.startedAt), [
+        DateTime(2026, 12, 6, 8, 30),
+        DateTime(2026, 12, 6, 9),
+      ]);
+      expect(database.sessions.last.duration, const Duration(minutes: 2));
+    });
   });
 }

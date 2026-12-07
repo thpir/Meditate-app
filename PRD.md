@@ -35,6 +35,7 @@ Many meditation and habit apps ask for an account, push subscriptions and bury t
 A free Android app that does a few things well:
 
 - Start an unguided meditation with a calming background sound in a single tap.
+- See how many minutes you meditated on each day of the week, also in earlier weeks.
 - Log water in one tap and watch progress toward a personal daily goal.
 - Get a reminder, with a soft water-drop sound, to drink water during the hours you choose, until the daily goal is reached.
 - Get a reminder to stand up at a chosen interval, only during the hours you choose.
@@ -99,7 +100,8 @@ The repository also contains an iOS project, but iOS isn't supported or distribu
 Loading ──▶ Home ──┬─▶ Meditation session    (play button)
                    ├─▶ Stand-up alert        (standing-person icon, top right)
                    ├─▶ Water intake          (drop icon, top right) ──▶ Water alert (bell icon, top right)
-                   └─▶ Menu (top left) ──┬─▶ User settings
+                   └─▶ Menu (top left) ──┬─▶ Meditation history
+                                         ├─▶ User settings
                                          └─▶ Pick an avatar
 ```
 
@@ -140,7 +142,8 @@ On first launch (nothing stored yet) the app uses these values:
 **FR-APP-03 · Choices persist**
 Every user choice is stored on the device right away and restored on the next launch.
 - After changing any setting from sections 7.2 to 7.7 and restarting the app, the changed value is shown.
-- Exceptions: session progress isn't stored (FR-SES-08), water intake is kept only for the current day (FR-WAT-08), and whether the stand-up and water alerts are on is kept by Android's task scheduler rather than by the app (FR-STA-07, FR-WAL-09).
+- Recorded meditation sessions are kept as well (FR-HIS-01).
+- Exceptions: a session in progress can't be resumed, only its time is recorded (FR-SES-08), water intake is kept only for the current day (FR-WAT-08), and whether the stand-up and water alerts are on is kept by Android's task scheduler rather than by the app (FR-STA-07, FR-WAL-09).
 
 ### 7.2 Home (FR-HOME)
 
@@ -165,7 +168,7 @@ Every user choice is stored on the device right away and restored on the next la
 - In portrait, the avatar animates from Home into the session screen (hero transition).
 
 **FR-HOME-05 · Menu**
-- A menu icon (top left) opens a popup with "User settings" and "Pick an avatar". Each item opens its screen.
+- A menu icon (top left) opens a popup with "Meditation history", "User settings" and "Pick an avatar". Each item opens its screen.
 - The menu icon and the shortcut icons (FR-HOME-06, FR-HOME-07) sit in an app bar without a title, above the content, so the avatar, pickers and play button never slide under them.
 
 **FR-HOME-06 · Water intake shortcut**
@@ -215,11 +218,12 @@ When the elapsed time reaches the total duration:
 - The elapsed time resets to `00:00`, the ring empties and the play icon is shown.
 - If the device has a vibrator, it vibrates with the pattern 400 ms on, 200 ms off, 400 ms on, 200 ms off, 800 ms on.
 - The user stays on the session screen. Tapping play starts a new run with the same duration and sound.
-- The completed session isn't recorded anywhere (KL-01).
+- The completed session is recorded in the meditation history with its full duration (FR-HIS-01).
 
 **FR-SES-08 · Leaving a session**
 - The back arrow (top left) or the system back gesture returns to Home at any time, without confirmation.
-- Leaving stops the timer and the sound immediately, and the progress is discarded.
+- Leaving stops the timer and the sound immediately, and the session can't be resumed.
+- The time that went by, without the time it was paused, is recorded in the meditation history when it is at least 1 minute (FR-HIS-01).
 
 ### 7.4 Water intake (FR-WAT)
 
@@ -373,9 +377,40 @@ The water alert works like the stand-up alert (FR-STA), with its own settings, i
 **FR-WAL-09 · Keeps running**
 - As FR-STA-07: the alert keeps running while the app is closed and after the device restarts, until the user turns it off. Whether it is on isn't stored by the app: the screen shows "On" when Android still has the check scheduled. No check runs while the battery is low (NFR-PWR-03).
 
+### 7.8 Meditation history (FR-HIS)
+
+*Source: `lib/ui/meditation_history/`, `lib/data/repositories/meditation_history_repository.dart`, `lib/data/services/database_service.dart`, `lib/ui/meditation_session/view_model/meditation_session_view_model.dart` (recording)*
+
+**FR-HIS-01 · Recording sessions**
+- A run of a session starts when its timer starts at `00:00` and ends when the session ends (FR-SES-07) or the user leaves the session screen (FR-SES-08, also by tapping a water reminder, FR-WAL-06). Pausing and resuming stays within the same run. After the end, tapping play starts a new run, which is recorded on its own.
+- When a run ends, the app records when it started (local date and time), how long it ran without the time it was paused, and the duration the user chose. A completed run is recorded with its full duration.
+- A run shorter than 1 minute isn't recorded, so opening and closing a session by accident adds nothing.
+- Recorded sessions are kept on the device (section 8) until the app's data is cleared or the app is uninstalled.
+
+**FR-HIS-02 · Screen**
+- Opened from "Meditation history" in the Home menu (FR-HOME-05). The screen is titled "Meditation history" and has a back arrow that returns to Home.
+- It opens on the current week each time. A spinner is shown while the week loads.
+
+**FR-HIS-03 · Weekly chart**
+- A bar chart shows one bar per day, Monday to Sunday, labelled "Mon" to "Sun". The vertical axis shows minutes ("min") in round steps (such as 5, 10, 15, 20), with at most five gridlines.
+- A day's minutes are the recorded time of the sessions that started on that local date, rounded to whole minutes. A session counts on the day it started, also when it runs past midnight.
+- The minutes are written above each bar. A day without minutes shows no bar and no number. A short day next to a long one still shows a small rounded top.
+- The bars rise from the bottom when the week appears or changes; with the system setting to remove animations, they appear at once.
+
+**FR-HIS-04 · Today**
+- In the current week, today's bar is navy instead of light, once today has minutes. Without minutes, nothing marks today.
+
+**FR-HIS-05 · Week switcher**
+- Above the chart, the week is shown as e.g. "30 Nov – 6 Dec". For a week that isn't in the current year, the year is added: "1 Dec – 7 Dec 2025", or "29 Dec 2025 – 4 Jan 2026" for a week across New Year.
+- The ‹ button (tooltip "Previous week") shows the week before. It is disabled and dimmed at the week of the first recorded session, and when no session is recorded yet.
+- The › button (tooltip "Next week") shows the week after. It is disabled and dimmed at the current week.
+
+**FR-HIS-06 · Week total**
+- Under the chart, the week's total reads e.g. "47 minutes in total", "1 minute in total" or "0 minutes in total". It is the sum of the day values, so it always matches the bars.
+
 ## 8. Data and persistence
 
-All data is stored on the device with `shared_preferences`. A choice is stored as its option's stable `id` or as its value in ml, never as its position in the list (see [ARCHITECTURE.md › Domain models](ARCHITECTURE.md#domain-models)).
+All data is stored on the device: the settings and today's values with `shared_preferences`, the meditation history in a SQLite database (`sqflite`). A choice is stored as its option's stable `id` or as its value in ml, never as its position in the list (see [ARCHITECTURE.md › Domain models](ARCHITECTURE.md#domain-models)).
 
 | Key | Stores | Value when missing or unknown |
 |---|---|---|
@@ -394,6 +429,15 @@ All data is stored on the device with `shared_preferences`. A choice is stored a
 | `water_alert_start_time` | Start of the water alert window (`HH:mm`) | `""` or not a valid time → 08:00 |
 | `water_alert_end_time` | End of the water alert window (`HH:mm`) | `""` or not a valid time → 20:00 |
 
+The meditation history is the `meditation_sessions` table in the database `meditate.db`, one row per recorded session (FR-HIS-01):
+
+| Column | Stores |
+|---|---|
+| `id` | A number that identifies the row |
+| `started_at` | When the session started, as local date and time without a time zone (`2026-12-06T08:30:00.000`) |
+| `duration_seconds` | How long it ran, without the time it was paused, in seconds (at least 60) |
+| `planned_seconds` | The duration the user chose, in seconds |
+
 Whether the stand-up and water alerts are on isn't one of these keys: Android's WorkManager keeps the scheduled checks in its own on-device storage, and the app asks it whether each check is scheduled.
 
 Fallback behaviour:
@@ -403,6 +447,7 @@ Fallback behaviour:
 - If reading the stand-up settings fails, or the stored window's start isn't before its end, the interval is 15 minutes and the window is 08:00 to 17:00.
 - If reading the water alert settings fails, or the stored window's start isn't before its end, the interval is 1 hour and the window is 08:00 to 20:00.
 - Save failures are logged. The change still applies in memory while the app runs.
+- If the meditation history can't be read, the chart shows 0 minutes for every day and ‹ is disabled. If a session can't be recorded, the error is logged and the session is left out of the history.
 
 ## 9. Non-functional requirements
 
@@ -421,6 +466,7 @@ Fallback behaviour:
 - **NFR-REL-02** An audio failure never blocks a session. If a sound can't be loaded or played, the session runs silently. Errors are logged.
 - **NFR-REL-03** Water intake is saved right after every + or −, so it survives the app being closed.
 - **NFR-REL-04** A notification or background-task failure never blocks the app. Errors are logged through `LoggingService`, and the app stays usable.
+- **NFR-REL-05** A database failure never blocks the app or a session: a session that can't be recorded ends and closes as usual, and a history that can't be read shows 0 minutes (section 8). Errors are logged through `LoggingService`.
 
 ### Responsiveness (NFR-PERF)
 
@@ -436,10 +482,11 @@ Fallback behaviour:
 - **NFR-A11Y-05** Home, the session, Pick an avatar and the back buttons have screen-reader labels: the play button on Home reads "Start meditation"; the play/pause button in the session reads "Pause" while the session runs and "Play" while it is paused (also shown as a tooltip on long press); every back arrow reads "Back"; on Pick an avatar, each avatar is a button named after the avatar (e.g. "Luna") that announces whether it is selected.
 - **NFR-A11Y-06** The app can be used with a keyboard or switch access: the chips, the round buttons, the alert toggles, the time fields and the avatars on Pick an avatar can be reached with Tab and activated with Enter or Space, next to the text field, dropdowns and icon buttons. The focused control shows a thicker, lavender inner border, also when it is selected or switched on.
 - **NFR-A11Y-07** The chips react to taps in an area 48 pixels tall, the minimum touch target size, while they look 45 pixels tall. The hint text in the name field has a contrast of at least 4.5:1 against the field.
+- **NFR-A11Y-08** The Meditation history screen has screen-reader labels: each day of the chart is one item that reads e.g. "Monday 30 November: 15 minutes", with "today" for today ("Thursday 3 December, today: 12 minutes"), and the axis isn't read. The ‹ and › buttons read "Previous week" and "Next week" and are announced as disabled at the limits (FR-HIS-05). The new week is announced after switching.
 
 ### Layout (NFR-LAY)
 
-- **NFR-LAY-01** Home, Meditation session, Water intake, Stand-up alert and Water alert adapt to orientation: content is stacked in portrait and side by side in landscape. Circular elements scale to the available space. In landscape, the Stand-up alert and Water alert settings scroll when they don't fit.
+- **NFR-LAY-01** Home, Meditation session, Water intake, Stand-up alert, Water alert and Meditation history adapt to orientation: content is stacked in portrait and side by side in landscape. Circular elements scale to the available space. In landscape, the Stand-up alert and Water alert settings scroll when they don't fit. On Meditation history, the chart fills the height between the week switcher and the total in portrait, but stays at least 240 pixels tall: when large text leaves less, the screen scrolls. In landscape, the chart keeps the full height on the left, and the week switcher and total sit on the right and scroll when they don't fit.
 - **NFR-LAY-02** User settings and Pick an avatar scroll when their content doesn't fit.
 
 ### Power (NFR-PWR)
@@ -454,12 +501,12 @@ These are gaps in the current behaviour. They're listed here so the requirements
 
 | ID | Limitation | Affects |
 |---|---|---|
-| KL-01 | Completed sessions aren't recorded: there is no history, statistics or streaks. | FR-SES-07 |
+| KL-01 | ~~Completed sessions aren't recorded: there is no history, statistics or streaks.~~ *Implemented* 2026-12-06: sessions are recorded and shown per week in the Meditation history (FR-HIS). Streaks and other statistics aren't part of it. | FR-SES-07, FR-HIS |
 | KL-02 | A session ends without a completion screen or message: the timer silently resets to `00:00`. | FR-SES-07 |
 | KL-03 | There's no end-of-session signal on devices without a vibrator or with vibration turned off, and there's no end sound. | FR-SES-07 |
 | KL-04 | The timer counts one-second delays instead of measuring real elapsed time, so it can drift during long sessions. | FR-SES-02 |
 | KL-05 | Sessions don't handle the app lifecycle: there's no background audio service and no lock-screen or notification controls, and nothing defines what happens while the app is in the background or the screen is locked. | FR-SES-01, FR-SES-05 |
-| KL-06 | Leaving a session, also by tapping a water reminder, asks for no confirmation, and the progress is lost. | FR-SES-08, FR-WAL-06 |
+| KL-06 | Leaving a session, also by tapping a water reminder, asks for no confirmation, and the session can't be resumed (only its time so far is recorded, FR-HIS-01). | FR-SES-08, FR-WAL-06 |
 | KL-07 | Water intake keeps only today's total: there's no history. | FR-WAT-09 |
 | KL-08 | The daily reset uses the device's local date, so changing the clock or time zone can trigger or skip a reset. | FR-WAT-08 |
 | KL-09 | One invalid stored preference resets all user preferences, including the name, to defaults for that launch. Storage errors are only logged, and the user isn't told. | Section 8, NFR-REL-01 |
@@ -474,3 +521,4 @@ These are gaps in the current behaviour. They're listed here so the requirements
 | KL-18 | When notifications are refused, the screen only shows a hint, with no button to open the system settings. When notifications are turned off later in the system settings, the screen still shows "On", and Home still shows the alert badge, while no reminder appears. Scheduling errors are only logged. | FR-STA-03, FR-STA-07, FR-WAL-03, FR-WAL-09, FR-HOME-08 |
 | KL-19 | The reminders use the app's launcher icon as their small notification icon, which Android shows as a plain circle in the status bar and notification. | FR-STA-06, FR-WAL-06 |
 | KL-20 | A water reminder that is already showing isn't withdrawn when the goal is reached afterwards, and logging water doesn't move the next check. The sound can't be chosen in the app, only changed per channel in the phone's settings. | FR-WAL-06, FR-WAL-07, FR-WAL-08 |
+| KL-21 | A session is recorded only when it ends or the user leaves its screen: a session that is running when the app is closed (by Android, by swiping it away or by a crash) isn't recorded. A session that runs past midnight counts entirely on the day it started, and the history follows the device's local clock, so changing the clock or time zone can put sessions on another day. | FR-HIS-01, FR-HIS-03 |

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:meditate_app/background_task_handler.dart';
+import 'package:meditate_app/data/repositories/meditation_history_repository.dart';
 import 'package:meditate_app/data/repositories/stand_up_alert_repository.dart';
 import 'package:meditate_app/data/repositories/user_preferences.dart';
 import 'package:meditate_app/data/repositories/water_alert_repository.dart';
@@ -9,6 +10,7 @@ import 'package:meditate_app/data/repositories/water_intake_repository.dart';
 import 'package:meditate_app/data/services/background_task_service.dart';
 import 'package:meditate_app/data/services/notification_service.dart';
 import 'package:meditate_app/ui/home/widgets/home_screen.dart';
+import 'package:meditate_app/ui/meditation_history/widgets/meditation_history_screen.dart';
 import 'package:meditate_app/ui/meditation_session/widgets/meditation_session_screen.dart';
 import 'package:meditate_app/ui/pick_avatar/widgets/pick_avatar_screen.dart';
 import 'package:meditate_app/ui/stand_up_alert/widgets/stand_up_alert_screen.dart';
@@ -65,6 +67,7 @@ class MainApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => WaterIntakeRepository()),
         ChangeNotifierProvider(create: (_) => StandUpAlertRepository()),
         ChangeNotifierProvider(create: (_) => WaterAlertRepository()),
+        ChangeNotifierProvider(create: (_) => MeditationHistoryRepository()),
       ],
       child: MaterialApp(
         navigatorKey: _navigatorKey,
@@ -90,6 +93,8 @@ class MainApp extends StatelessWidget {
           WaterIntakeScreen.routeName: (context) => const WaterIntakeScreen(),
           StandUpAlertScreen.routeName: (context) => const StandUpAlertScreen(),
           WaterAlertScreen.routeName: (context) => const WaterAlertScreen(),
+          MeditationHistoryScreen.routeName:
+              (context) => const MeditationHistoryScreen(),
         },
       ),
     );

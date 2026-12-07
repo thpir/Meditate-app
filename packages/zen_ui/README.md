@@ -37,7 +37,7 @@ Column(
 | **Theme** | `ZenTheme.materialTheme()` (the `ThemeData`), `ZenTheme.of(context)` (the tokens), `ZenThemeData` (a `ThemeExtension` with `ZenColors` and `ZenTypography`) |
 | **Tokens** | `ZenColors` (9 role colors and 2 gradients), `ZenTypography` (9 type roles in Nunito), `ZenSpacing`, `ZenRadii`, `ZenMotion`, `ZenSizes`, `ZenOpacity` |
 | **Building blocks** | `ZenRingedCircle`, `ZenRingedPill`: the signature ring and its states (selected, pressed, focus, error); `ZenPressable`: tapping, keyboard focus, disabled and semantics |
-| **Components** | `ZenAppBar`, `ZenIconButton`, `ZenBackButton`, `ZenToggleCircle`, `ZenRoundButton`, `ZenChip`, `ZenDropdown<T>`, `ZenTextField`, `ZenTimeField`, `ZenAvatar`, `ZenSelectedBadge`, `ZenProgressRing`, `ZenBadge`, `ZenSpinner`, `ZenLoadingScreen` |
+| **Components** | `ZenAppBar`, `ZenIconButton`, `ZenBackButton`, `ZenToggleCircle`, `ZenRoundButton`, `ZenChip`, `ZenDropdown<T>`, `ZenTextField`, `ZenTimeField`, `ZenAvatar`, `ZenSelectedBadge`, `ZenProgressRing`, `ZenBarChart`, `ZenBadge`, `ZenSpinner`, `ZenLoadingScreen` |
 | **Font** | Nunito Regular, Italic and Bold, registered as `packages/zen_ui/Nunito` |
 
 ## Agent skill

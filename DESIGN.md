@@ -133,6 +133,7 @@ The ring widths of circles and pills are part of the component, not spacing: see
 | `ZenRoundButton` | At most 120, its icon `min(size × 0.4, 40)`. A pair of − / + buttons is 80. On Home it fills the height left. |
 | `ZenChip` | The pill is 45 tall, centred in a tap area of 48 |
 | `ZenProgressRing` | At most 300 |
+| `ZenBarChart` | Fills its parent; 240 high (`ZenBarChart.defaultHeight`) when the height is unbounded. A bar is 60% of its slot, at most 40 wide, and at least a quarter of its width high. On the Meditation history screen it is at least 240 high in portrait. |
 | Avatar in the Pick an avatar grid | 40% of the screen width, at most 160. Its selected badge is a quarter of that. |
 | Icons in app bars and pills | 24 (the default) |
 
@@ -181,6 +182,7 @@ Use Material icons from `material_ui`, in ink (or `onInk` on ink). Prefer the `_
 | Start time, end time | `Icons.wb_sunny_outlined`, `Icons.nights_stay_outlined` |
 | Selected | `Icons.check` |
 | Dropdown | `Icons.keyboard_arrow_down_rounded` |
+| Previous, next (week) | `Icons.chevron_left_rounded`, `Icons.chevron_right_rounded` |
 
 Add a row when you give a new concept an icon.
 
@@ -209,7 +211,7 @@ Two building blocks in `zen_ui` draw it, **`ZenRingedCircle`** and **`ZenRingedP
 | Content padding | `innerPadding`, proportional (15% of `size` in `ZenToggleCircle`) | `padding`, usually 16 horizontal and 8 vertical |
 | Options | `image` instead of the gradient (avatars); `ringBasis` to compute the ring from another size | `bordered: false` when a Material input draws the same border itself (text field, dropdown) |
 | States | `selected`, `pressed`, `focused` | `selected`, `pressed`, `focused`, `error` |
-| Used by | `ZenAvatar`, `ZenRoundButton`, `ZenToggleCircle`, `ZenProgressRing`, `WaterIntakeView` | `ZenTextField`, `ZenDropdown`, `ZenTimeField`, `ZenChip` |
+| Used by | `ZenAvatar`, `ZenRoundButton`, `ZenToggleCircle`, `ZenProgressRing`, `WaterIntakeView` | `ZenTextField`, `ZenDropdown`, `ZenTimeField`, `ZenChip`, the bars of `ZenBarChart` |
 
 States:
 
@@ -246,13 +248,14 @@ All components live in [`packages/zen_ui/lib/src/components`](packages/zen_ui/li
 | The user's avatar, also in a picker | `ZenAvatar` |
 | A check mark on a chosen item that isn't an avatar | `ZenSelectedBadge` |
 | Progress of a timer, with content inside | `ZenProgressRing` |
+| Values per day or category, compared as bars (minutes per day of a week) | `ZenBarChart` |
 | "This keeps running in the background" on an icon | `ZenIconButton(badgeVisible: true)`, or `ZenBadge` around another child |
 | Loading inside a screen | `ZenSpinner` |
 | Waiting for app-wide data at start | `ZenLoadingScreen` |
 | The signature look and states for a new component | `ZenRingedCircle`, `ZenRingedPill`, `ZenPressable` |
 | Progress toward the daily water goal | `WaterIntakeView` (a feature widget in the app) |
 
-Every ringed control (`ZenChip`, `ZenRoundButton`, `ZenToggleCircle`, `ZenTimeField`, a tappable `ZenAvatar`, `ZenTextField` and `ZenDropdown`) takes **`enabled`** (default `true`) for the disabled state. The icon buttons are Material's (see [Known deviations](#known-deviations)).
+Every ringed control (`ZenChip`, `ZenRoundButton`, `ZenToggleCircle`, `ZenTimeField`, a tappable `ZenAvatar`, `ZenTextField` and `ZenDropdown`) takes **`enabled`** (default `true`) for the disabled state. A `ZenIconButton` is disabled without `onPressed`, at the same 40%.
 
 ### `ZenAppBar`
 
@@ -267,7 +270,8 @@ The flat app bar on the canvas: a back button, a title in the `title` role, and 
 An ink icon button with a tooltip and an optional red dot. [`zen_icon_button.dart`](packages/zen_ui/lib/src/components/zen_icon_button.dart)
 - **Use for:** actions in an app bar, and small icon actions such as play and pause in the session.
 - **Parameters:** `icon`, `tooltip` (required), `onPressed`, `badgeVisible`.
-- **Accessibility:** the tooltip is its name, so it must also say the state the badge shows: "Stand-up alert (on)".
+- **States:** without `onPressed` it is disabled: drawn at `ZenOpacity.disabled` (40%), not tappable. Use it for an action that can't be used now, such as › at the current week.
+- **Accessibility:** the tooltip is its name, so it must also say the state the badge shows: "Stand-up alert (on)". A disabled button is announced as disabled.
 
 ### `ZenBackButton`
 
@@ -346,6 +350,18 @@ A signature circle with a round-capped ink progress arc along the inside of its 
 - **Use for:** the session controls: play/pause, the time passed and the duration.
 - **Parameters:** `size`, `progress` (0 to 1), `child`.
 - **Layout:** the session puts a `ZenIconButton`, a `display` text and a `control` text in a `Column` with `MainAxisAlignment.spaceEvenly`.
+
+### `ZenBarChart`
+
+A bar chart whose bars are ringed pills standing on the baseline, with round axis steps and texts in the `caption` role. [`zen_bar_chart.dart`](packages/zen_ui/lib/src/components/zen_bar_chart.dart)
+- **Use for:** comparing a few values side by side, such as the minutes meditated on each day of a week. Not for a single value (use text) or progress toward a goal (`ZenProgressRing`, `WaterIntakeView`).
+- **Parameters:** `values` (one per bar, 0 or more), `labels` (under each bar, "Mon"), `valueLabels` (display-ready, above each bar, "15"; an empty string shows nothing), `semanticLabels` (one per bar), `highlightedIndex` (null for none), `axisLabel` (the unit above the axis, "min").
+- **Look:** each bar is a `ZenRingedPill` with the compact 4 px ring, sunk a whole width below the baseline and clipped there: its top is round and its bottom stands square on the baseline. A bar of 0 draws nothing; a bar with a value is at least a quarter of its width high, so a short one still shows the top of its dome. The axis uses whole, round steps (1, 2, 5, 10, 20, 50 …), the smallest that needs at most 5 gridlines, drawn 1 px in `frame`, without a label at 0. The axis label is left out while every value is 0.
+- **States:** the highlighted bar is in the selected look (ink), such as today. Highlight only a bar that has a value: an empty bar has nothing to show it on.
+- **Text size:** every text is `caption`. When a label doesn't fit its slot, all labels shrink to the size the widest one needs, so they keep one size; the value labels do the same.
+- **Motion:** the bars rise from the baseline when they first appear and move to a new height in `ZenMotion.valueChange` with `ZenMotion.rise`; with animations turned off, they jump.
+- **Layout:** it fills its parent, so give it a height: `Expanded` in a `Column`, or a `SizedBox`. See the Meditation history screen in [Screen layout](#screen-layout).
+- **Accessibility:** each bar, with its texts, is one screen-reader item read as its `semanticLabel`: say the label and the value in words, and what the highlight means ("Thursday 3 December, today: 12 minutes"). The axis isn't read.
 
 ### `ZenBadge`
 
@@ -439,6 +455,7 @@ Scaffold(
 - **The main element** takes the largest square that fits: `Flexible` › `AspectRatio(aspectRatio: 1)` › `LayoutBuilder` › `size: min(constraints.maxWidth, constraints.maxHeight)`. Put its label `ZenSpacing.sectionGap` below it.
 - **Controls** go in a `Column` of at most `ZenSizes.maxContentWidth` (`ConstrainedBox`), with `crossAxisAlignment: CrossAxisAlignment.stretch`. A section is a `heading` label, `ZenSpacing.s8`, then its control; sections are `ZenSpacing.sectionGap` apart.
 - Content that might not fit (landscape controls, settings, grids) scrolls with a `SingleChildScrollView`.
+- **A chart screen** (Meditation history) has no square main element. In portrait, the week switcher (‹ and › `ZenIconButton`s around the week in `heading`) sits on top, the `ZenBarChart` fills the height that is left, and the total sits `ZenSpacing.sectionGap` below it in `display`. The chart is at least `ZenBarChart.defaultHeight` high: when large text leaves less, the screen scrolls instead (`LayoutBuilder` › `SingleChildScrollView` › `ConstrainedBox(minHeight: constraints.maxHeight)` › `IntrinsicHeight` › `Column`, with the chart in `Expanded` › `SizedBox(height: ZenBarChart.defaultHeight)`). In landscape, the chart keeps the full height on the left, and the switcher and the total sit on the right, in a `SingleChildScrollView`.
 - Never use fixed pixel positions or a size based on the whole screen when a `LayoutBuilder` can give the space that is really available.
 
 ### Feedback
@@ -456,6 +473,7 @@ Scaffold(
 - **States are announced:** `selected:` on choices, `toggled:` on switches.
 - **Never rely on color alone.** The red dot always comes with a tooltip or label that says the same.
 - **Meaningful drawings** get `Semantics(image: true, label: …)` with the value they show.
+- **Charts:** every bar of a `ZenBarChart` gets a `semanticLabel` that says its label and value in words. A text that changes after a tap elsewhere, such as the week between ‹ and ›, is a `Semantics(liveRegion: true)`, so it is announced.
 - **Motion:** respect the setting to remove animations (see [Motion](#motion)).
 - **Text size:** layouts must survive a larger system text size; check with Widgetbook's text-scale addon. Inside a fixed circle, scale the content down with `FittedBox(fit: BoxFit.scaleDown)`. Only text that is part of an illustration (the percentage in `WaterPainter`) may ignore text scaling.
 - **Tap targets:** make the whole visible shape tappable (`ZenPressable` does), and keep it at least `ZenSizes.minTapTarget`. When the look must stay smaller, add invisible margin to the tap area, as `ZenChip` does.
@@ -519,6 +537,8 @@ How a proposal moves on:
 | P4 | Round button icon `min(size × 0.4, 40)` | *Adopted* 2026-12-05 |
 | P5 | Time picker styled by the theme | *Adopted* 2026-12-05 |
 | P6 | Focus border always canvas, also on a selected control | *Adopted* 2026-12-06 |
+| P7 | `ZenBarChart`: a bar chart with ringed-pill bars, for the meditation history | *Adopted* 2026-12-06. Changed by the developer: the bars stand square on the baseline (a pill sunk below it) and are at least half their top's radius high, and the labels and value labels shrink as a group to one size. A highlighted bar without a value shows nothing, so the history screen highlights today only once it has minutes. See [`ZenBarChart`](#zenbarchart). |
+| P8 | A `ZenIconButton` without `onPressed` at `ZenOpacity.disabled` (40%) | *Adopted* 2026-12-06, as proposed. See [`ZenIconButton`](#zeniconbutton). |
 
 ## Widgetbook
 
@@ -539,5 +559,5 @@ How a proposal moves on:
 
 Places where the code doesn't follow the rules above yet. Don't copy them into new code. When you fix one, remove it from this list.
 
-- **Icon buttons are Material's.** `ZenIconButton`, `ZenBackButton` and the Home menu button use Material's ripple, focus highlight and disabled color instead of the Zen pressed, focus and disabled looks.
+- **Icon buttons are Material's.** `ZenIconButton`, `ZenBackButton` and the Home menu button use Material's ripple and focus highlight instead of the Zen pressed and focus looks.
 - **Dropdowns without a name.** `ZenDropdown` has no label of its own: a screen reader reads only the selected value, not what the choice is for (KL-13). Fix: a `semanticLabel` parameter.

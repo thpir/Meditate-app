@@ -7,6 +7,7 @@ import 'package:meditate_app/data/repositories/water_alert_repository.dart';
 import 'package:meditate_app/domain/models/meditation_duration.dart';
 import 'package:meditate_app/domain/models/meditation_sound.dart';
 import 'package:meditate_app/ui/home/view_model/home_view_model.dart';
+import 'package:meditate_app/ui/meditation_history/widgets/meditation_history_screen.dart';
 import 'package:meditate_app/ui/meditation_session/widgets/meditation_session_screen.dart';
 import 'package:meditate_app/ui/pick_avatar/widgets/pick_avatar_screen.dart';
 import 'package:meditate_app/ui/stand_up_alert/widgets/stand_up_alert_screen.dart';
@@ -112,6 +113,10 @@ class HomeMenuButton extends StatelessWidget {
       onSelected: (routeName) => Navigator.pushNamed(context, routeName),
       itemBuilder:
           (context) => const [
+            PopupMenuItem(
+              value: MeditationHistoryScreen.routeName,
+              child: Text('Meditation history'),
+            ),
             PopupMenuItem(
               value: UserSettingsScreen.routeName,
               child: Text('User settings'),

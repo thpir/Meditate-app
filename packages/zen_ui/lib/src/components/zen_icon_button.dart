@@ -1,11 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../foundation/zen_opacity.dart';
 import '../theme/zen_theme.dart';
 import 'zen_badge.dart';
 
 /// An ink icon button with a required [tooltip], for app bar navigation
 /// and shortcuts. With [badgeVisible], a [ZenBadge] marks that the feature
 /// behind it keeps running in the background: say so in the [tooltip] too.
+///
+/// Without [onPressed] it is disabled: drawn at [ZenOpacity.disabled], not
+/// tappable, and announced as disabled.
 class ZenIconButton extends StatelessWidget {
   /// Creates an icon button.
   const ZenIconButton({
@@ -23,7 +27,7 @@ class ZenIconButton extends StatelessWidget {
   /// "Water intake (water alert on)".
   final String tooltip;
 
-  /// Called when the button is pressed.
+  /// Called when the button is pressed. Null disables the button.
   final VoidCallback? onPressed;
 
   /// Whether the badge dot is shown.
@@ -31,12 +35,15 @@ class ZenIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: ZenBadge(
-        visible: badgeVisible,
-        child: Icon(icon, color: ZenTheme.of(context).colors.ink),
+    return Opacity(
+      opacity: onPressed == null ? ZenOpacity.disabled : 1,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: ZenBadge(
+          visible: badgeVisible,
+          child: Icon(icon, color: ZenTheme.of(context).colors.ink),
+        ),
       ),
     );
   }

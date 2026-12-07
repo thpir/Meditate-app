@@ -47,7 +47,7 @@ const SizedBox(height: ZenSpacing.sectionGap);
 | You need… | Use |
 |---|---|
 | The screen's app bar, with title, back button and actions | `ZenAppBar(title: 'Water intake', actions: [...])` |
-| An icon action in an app bar | `ZenIconButton(icon:, tooltip:, onPressed:, badgeVisible:)` |
+| An icon action in an app bar, or a small icon action such as ‹ and › | `ZenIconButton(icon:, tooltip:, onPressed:, badgeVisible:)`; without `onPressed` it is disabled |
 | A back button outside an app bar | `ZenBackButton()` |
 | The main on/off switch of a feature screen | `ZenToggleCircle(size:, active:, icon:, label:, semanticLabel:, onTap:)` |
 | A round action with an icon (start, add, remove) | `ZenRoundButton(size:, icon:, semanticLabel:, onTap:)` |
@@ -57,6 +57,7 @@ const SizedBox(height: ZenSpacing.sectionGap);
 | A time of day | `ZenTimeField(leadingIcon:, caption:, value:, onTap:)`; the screen opens `showTimePicker` from `onTap` |
 | The user's avatar | `ZenAvatar(size:, image:)`; in a picker add `selected:`, `semanticLabel:` and `onTap:` |
 | A circular progress with content inside | `ZenProgressRing(size:, progress:, child:)` |
+| Values per day or category, compared as bars | `ZenBarChart(values:, labels:, valueLabels:, semanticLabels:, highlightedIndex:, axisLabel:)`; give it a height (`Expanded` or `SizedBox`) |
 | "This keeps running in the background" on an icon | `badgeVisible: true` on `ZenIconButton`, or `ZenBadge` |
 | Loading inside a screen | `ZenSpinner()`, centred |
 | Waiting for app-wide data at start | `ZenLoadingScreen()` |
@@ -65,7 +66,7 @@ const SizedBox(height: ZenSpacing.sectionGap);
 Components take display-ready values (strings, numbers, `IconData`, `ImageProvider`) and callbacks. Format values in the view model, not in the widget.
 
 States come with the components; never draw them in a screen:
-- **Disabled:** `enabled: false` on any ringed control (chip, round button, toggle, time field, tappable avatar, text field, dropdown): 40% opacity, no taps, announced as disabled.
+- **Disabled:** `enabled: false` on any ringed control (chip, round button, toggle, time field, tappable avatar, text field, dropdown), and `onPressed: null` on a `ZenIconButton`: 40% opacity, no taps, announced as disabled.
 - **Pressed and keyboard focus:** automatic. Pressed darkens the inner shape; focus doubles the inner border and makes it lavender, also on a selected control. Every ringed control can be focused with Tab and activated with Enter or Space.
 - **Error:** `ZenTextField(errorText: 'Use at most 20 characters.')` turns its inner border red and shows the text under the field. Use it for text that needs fixing; use a `SnackBar` for a rejected action.
 
@@ -113,7 +114,8 @@ The components label themselves. The screen still has to:
 - give every `ZenIconButton` a `tooltip` that also says the state, e.g. "Stand-up alert (on)";
 - give every `ZenRoundButton` a `semanticLabel` that says the action, e.g. "Add 200 ml";
 - give a `ZenToggleCircle` a `semanticLabel` that names what it switches;
-- give a tappable `ZenAvatar` a `semanticLabel` (the avatar's name).
+- give a tappable `ZenAvatar` a `semanticLabel` (the avatar's name);
+- give every bar of a `ZenBarChart` a `semanticLabel` with its label and value in words, e.g. "Monday 30 November: 15 minutes".
 
 ## Changing zen_ui itself
 

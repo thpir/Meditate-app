@@ -1,6 +1,6 @@
 name: zen_ui
 description: "Zen, the design system of the Meditate app: design tokens, the theme and the reusable components."
-version: 0.2.0
+version: 0.3.0
 publish_to: 'none'
 
 environment:

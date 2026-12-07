@@ -8,7 +8,7 @@ A simple meditation app built with Flutter, created to experiment with UI design
 ## Screens
 
 ### Home
-Set your meditation duration and background sound, then start a session. In the top-right corner, the standing-person icon opens the stand-up alert and the drop icon opens the water tracker. A small red dot on an icon shows that its alert is on.
+Set your meditation duration and background sound, then start a session. In the top-right corner, the standing-person icon opens the stand-up alert and the drop icon opens the water tracker. A small red dot on an icon shows that its alert is on. The menu in the top-left corner opens your meditation history, the settings and the avatar picker.
 
 <img src="screenshots/home.png" alt="Home Screen" width="300"/>
 
@@ -16,6 +16,9 @@ Set your meditation duration and background sound, then start a session. In the 
 A countdown timer with audio playback and a vibration notification when the session ends.
 
 <img src="screenshots/session.png" alt="Session Screen" width="300"/>
+
+### Meditation History
+See how many minutes you meditated on each day of the week in a bar chart, with today's bar in navy and the week's total underneath. Use the arrows to look back at earlier weeks. Every session of at least a minute is recorded, also when you stop early.
 
 ### Water Intake
 Track how much water you drink today: pick an amount, tap + or − and watch the water rise toward your daily goal. The count resets automatically every day. The bell icon in the top-right corner opens the water alert.

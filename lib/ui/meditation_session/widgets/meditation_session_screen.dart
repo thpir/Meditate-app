@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:meditate_app/data/repositories/meditation_history_repository.dart';
 import 'package:meditate_app/data/repositories/meditation_session_repository.dart';
 import 'package:meditate_app/data/repositories/user_preferences.dart';
 import 'package:meditate_app/domain/models/meditation_duration.dart';
@@ -14,6 +15,10 @@ class MeditationSessionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final userPrefs = Provider.of<UserPreferences>(context, listen: false);
+    final history = Provider.of<MeditationHistoryRepository>(
+      context,
+      listen: false,
+    );
     final args =
         ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>;
     final duration = args['duration'] as MeditationDuration;
@@ -25,6 +30,7 @@ class MeditationSessionScreen extends StatelessWidget {
           (_) => MeditationSessionViewModel(
             userPrefs,
             MeditationSessionRepository(sound: sound),
+            history,
             duration: duration,
           ),
       // No app bar, so the avatar can fill the screen: SessionBody floats a

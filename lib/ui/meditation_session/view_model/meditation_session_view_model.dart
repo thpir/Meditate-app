@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:meditate_app/data/repositories/meditation_history_repository.dart';
 import 'package:meditate_app/data/repositories/meditation_session_repository.dart';
 import 'package:meditate_app/data/repositories/user_preferences.dart';
 import 'package:meditate_app/data/services/logging_service.dart';
@@ -9,16 +12,25 @@ class MeditationSessionViewModel extends ChangeNotifier {
   final _loggingService = LoggingService();
   final UserPreferences _userPreferences;
   final MeditationSessionRepository _session;
+  final MeditationHistoryRepository _history;
+  final DateTime Function() _now;
   final MeditationDuration duration;
   var _isPlaying = false;
   var _timePassed = 0;
   var _disposed = false;
 
+  /// When the current run started: set when the timer starts from `00:00`,
+  /// and kept while the session is paused and resumed.
+  DateTime? _runStartedAt;
+
+  /// [now] can be injected for testing.
   MeditationSessionViewModel(
     this._userPreferences,
-    this._session, {
+    this._session,
+    this._history, {
     required this.duration,
-  }) {
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now {
     _loggingService.d('constructing MeditationSessionViewModel');
     _initSession();
   }
@@ -28,6 +40,11 @@ class MeditationSessionViewModel extends ChangeNotifier {
     _loggingService.d('disposing MeditationSessionViewModel');
     _disposed = true;
     _isPlaying = false;
+    // Leaving early records the time that went by. The history is app-wide,
+    // so the write finishes after this screen is gone.
+    if (_timePassed > 0) {
+      unawaited(_recordRun());
+    }
     await _session.close();
     super.dispose();
   }
@@ -76,6 +93,9 @@ class MeditationSessionViewModel extends ChangeNotifier {
   }
 
   Future<void> _startSession() async {
+    if (_timePassed == 0) {
+      _runStartedAt = _now();
+    }
     _isPlaying = true;
     _session.play();
     notifyListeners();
@@ -91,6 +111,7 @@ class MeditationSessionViewModel extends ChangeNotifier {
       }
       if (_sessionIsOver()) {
         _pauseSession();
+        unawaited(_recordRun());
         _stopSession();
         await _session.signalEnd();
         break;
@@ -99,6 +120,20 @@ class MeditationSessionViewModel extends ChangeNotifier {
   }
 
   bool _sessionIsOver() => _timePassed >= duration.duration.inSeconds;
+
+  /// Records the current run in the history, with the time it ran so far.
+  /// The history skips runs shorter than a minute.
+  Future<void> _recordRun() async {
+    final startedAt = _runStartedAt;
+    if (startedAt == null) {
+      return;
+    }
+    await _history.recordSession(
+      startedAt: startedAt,
+      duration: Duration(seconds: _timePassed),
+      plannedDuration: duration.duration,
+    );
+  }
 
   void _pauseSession() {
     _isPlaying = false;

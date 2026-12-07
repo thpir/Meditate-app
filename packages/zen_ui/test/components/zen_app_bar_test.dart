@@ -75,5 +75,44 @@ void main() {
         ZenColors.light.ink,
       );
     });
+
+    testWidgets('without onPressed is drawn at 40% and announced disabled', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        zenHost(
+          const ZenIconButton(
+            icon: Icons.chevron_right_rounded,
+            tooltip: 'Next week',
+          ),
+        ),
+      );
+      expect(
+        tester.widget<Opacity>(find.byType(Opacity)).opacity,
+        ZenOpacity.disabled,
+      );
+      expect(
+        tester.getSemantics(find.byType(IconButton)),
+        isSemantics(
+          tooltip: 'Next week',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+      );
+      handle.dispose();
+
+      await tester.pumpWidget(
+        zenHost(
+          ZenIconButton(
+            icon: Icons.chevron_right_rounded,
+            tooltip: 'Next week',
+            onPressed: () {},
+          ),
+        ),
+      );
+      expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
+    });
   });
 }

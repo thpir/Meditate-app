@@ -19,7 +19,7 @@ Widget  ──▶  ViewModel  ──▶  Repository  ──▶  Service  ──�
 | UI framework | Flutter (Dart SDK `^3.7.2`; the `zen_ui` package needs `^3.13.0`) with [`material_ui`](https://pub.dev/packages/material_ui) instead of `package:flutter/material.dart` |
 | Design system | `zen_ui`, a local package in `packages/zen_ui` (see [Design system](#design-system)) |
 | State management | `provider` |
-| Persistence | `shared_preferences` |
+| Persistence | `shared_preferences` for settings and today's values; `sqflite` (SQLite, wrapped in `DatabaseService`) for the meditation history, with `path` to build the database's file path |
 | Audio playback | `just_audio` |
 | Keep the screen awake during a session | `keep_screen_on` (wrapped in `ScreenWakeService`) |
 | End-of-session vibration | `vibration` (wrapped in `VibrationService`) |
@@ -40,8 +40,8 @@ lib/
 ├── main.dart                  # Background-task setup, providers, theme, named routes and notification taps
 ├── background_task_handler.dart # callbackDispatcher: entry point of the background isolate
 ├── data/
-│   ├── services/              # Thin wrappers around plugins (SharedPrefsService, AudioService, NotificationService, …)
-│   └── repositories/          # State + persistence (UserPreferences, WaterIntakeRepository, PeriodicAlertRepository and its subclasses, MeditationSessionRepository)
+│   ├── services/              # Thin wrappers around plugins (SharedPrefsService, DatabaseService, AudioService, NotificationService, …)
+│   └── repositories/          # State + persistence (UserPreferences, WaterIntakeRepository, PeriodicAlertRepository and its subclasses, MeditationSessionRepository, MeditationHistoryRepository)
 ├── domain/
 │   └── models/                # Enums describing the app's options (Avatar, MeditationDuration, WaterGoal, …)
 └── ui/
@@ -63,7 +63,8 @@ screenshots/                   # Images used in the README. Not bundled.
 | Folder (`lib/ui/…`) | Screen | Route | View model | Uses |
 |---|---|---|---|---|
 | `home/` | `HomeScreen` | `/home` (also `home:`) | `HomeViewModel` | `UserPreferences`, `StandUpAlertRepository`, `WaterAlertRepository` |
-| `meditation_session/` | `MeditationSessionScreen` | `/meditation-session` | `MeditationSessionViewModel` | `UserPreferences`, `MeditationSessionRepository` |
+| `meditation_session/` | `MeditationSessionScreen` | `/meditation-session` | `MeditationSessionViewModel` | `UserPreferences`, `MeditationSessionRepository`, `MeditationHistoryRepository` (records the session) |
+| `meditation_history/` | `MeditationHistoryScreen` (opened from the Home menu) | `/meditation-history` | `MeditationHistoryViewModel` | `MeditationHistoryRepository` |
 | `water_intake/` | `WaterIntakeScreen` | `/water-intake` | `WaterIntakeViewModel` | `UserPreferences`, `WaterIntakeRepository` |
 | `stand_up_alert/` | `StandUpAlertScreen` | `/stand-up-alert` | `PeriodicAlertViewModel` (from `periodic_alert/`) | `StandUpAlertRepository` |
 | `water_alert/` | `WaterAlertScreen` (opened from Water intake) | `/water-alert` | `PeriodicAlertViewModel` (from `periodic_alert/`) | `WaterAlertRepository` |
@@ -76,11 +77,12 @@ When several screens differ only in their data and texts, they share one view mo
 
 ### Services
 
-**Services** (`lib/data/services`) wrap a plugin and nothing more: no state, no business rules. Every call is wrapped in a `try`/`catch` that logs through `LoggingService`. `SharedPrefsService` then rethrows, so the repository can fall back to defaults. The device services (`AudioService`, `ScreenWakeService`, `VibrationService`, `NotificationService` and `BackgroundTaskService`) carry on silently instead, so a device feature that fails never blocks a session or the app. Storage keys live in `SharedPrefsService` as `static const` strings in `UPPER_SNAKE_CASE`.
+**Services** (`lib/data/services`) wrap a plugin and nothing more: no state, no business rules. Every call is wrapped in a `try`/`catch` that logs through `LoggingService`. `SharedPrefsService` and `DatabaseService` then rethrow, so the repository can fall back to defaults. The device services (`AudioService`, `ScreenWakeService`, `VibrationService`, `NotificationService` and `BackgroundTaskService`) carry on silently instead, so a device feature that fails never blocks a session or the app. Storage keys live in `SharedPrefsService`, and table and column names in `DatabaseService`, as `static const` strings in `UPPER_SNAKE_CASE`.
 
 | Service | Wraps | Notes |
 |---|---|---|
 | `SharedPrefsService` | `shared_preferences` | `getString` returns `''` and `getInt` returns `0` for a missing key. Holds all storage keys. |
+| `DatabaseService` | `sqflite` | The app's SQLite database, `meditate.db`, opened on first use (`DATABASE_VERSION` 1, the tables made in `onCreate`; a new table needs a version bump and an `onUpgrade`). One table, `meditation_sessions` (`id`, `started_at`, `duration_seconds`, `planned_seconds`). `started_at` is the local start time as an ISO-8601 string without a time zone, so a date range is a string comparison. `insertMeditationSession(...)`, `meditationSessionsBetween(from, to)` (as `MeditationSessionRow` records, oldest first) and `firstMeditationSessionStart()`. |
 | `AudioService` | `just_audio` | Loads a bundled asset and loops it (`LoopMode.all`). One instance per session. |
 | `ScreenWakeService` | `keep_screen_on` | `turnOn()` keeps the screen awake, `turnOff()` restores the normal timeout. |
 | `VibrationService` | `vibration` | `vibrate(pattern)` does nothing on a device without a vibrator. |
@@ -99,6 +101,7 @@ MultiProvider(
     ChangeNotifierProvider(create: (_) => WaterIntakeRepository()),
     ChangeNotifierProvider(create: (_) => StandUpAlertRepository()),
     ChangeNotifierProvider(create: (_) => WaterAlertRepository()),
+    ChangeNotifierProvider(create: (_) => MeditationHistoryRepository()),
   ],
   child: MaterialApp(...),
 )
@@ -111,11 +114,12 @@ MultiProvider(
 | `PeriodicAlertRepository` (abstract) | The behaviour of a periodic alert, described by a `PeriodicAlertConfig` (task name, notification and channel, sound, storage keys, intervals and defaults): interval, active time window (stored as `HH:mm`) and whether it is on. "On" isn't stored: it is whether the background task is scheduled (`isScheduled`). `enable()` asks for notification permission and schedules the periodic task, `disable()` cancels it, and changing the interval while on schedules it again. Holds the static helpers `timeKey()`, `parseTime()`, `isWithinWindow()` and `runBackgroundCheck(config, skipWhen:)`, which the subclasses' `handleBackgroundTask()` call (see [Background tasks](#background-tasks)). The notification's payload is the config's `taskName` (see [Navigation](#navigation)). | The keys in the config |
 | `StandUpAlertRepository` | The stand-up alert: a `PeriodicAlertRepository` with its `static const config` (default notification sound) and `taskName`. | `STAND_UP_INTERVAL_KEY`, `STAND_UP_START_KEY`, `STAND_UP_END_KEY` |
 | `WaterAlertRepository` | The water alert: a `PeriodicAlertRepository` with the `water_drop` sound. Its `handleBackgroundTask()` skips the reminder once today's goal is reached (`skipWhen: WaterIntakeRepository.isGoalReached`). | `WATER_ALERT_INTERVAL_KEY`, `WATER_ALERT_START_KEY`, `WATER_ALERT_END_KEY` |
+| `MeditationHistoryRepository` | The recorded meditation sessions. `recordSession(...)` stores a session of at least `minimumDuration` (1 minute) and notifies; `dailyTotals(weekStart)` adds up the time per day of a week, counting a session on the local date it started; `firstSessionStart()`. The static `weekStart(day)` and `addDays(day, n)` step through local dates without drifting across a daylight-saving change. It keeps nothing in memory and loads nothing at start, so it has no "loaded" flag: it answers queries. A failed save is only logged; a failed read returns 7 zeros or null. | The `meditation_sessions` table, through `DatabaseService` |
 | `MeditationSessionRepository` | The device side of one session: plays its sound, keeps the screen awake and vibrates at the end (`open()`, `play()`, `pause()`, `stop()`, `signalEnd()`, `close()`). Skips the audio for the "None" sound. | None |
 
 `MeditationSessionRepository` is **session-scoped**: `MeditationSessionScreen` creates one per session and passes it to the view model, which closes it in `dispose()`. That way a session that is still closing can never stop the next one's sound. It holds no state the UI watches, so it isn't a `ChangeNotifier`.
 
-Every repository takes its dependencies as optional constructor parameters, so tests can inject fakes: `UserPreferences` and `WaterIntakeRepository` take a `prefsService` (and `WaterIntakeRepository` a `now` clock), the alert repositories (`StandUpAlertRepository`, `WaterAlertRepository`) take a `prefsService`, `notificationService` and `backgroundTaskService`, and `MeditationSessionRepository` takes its three services. A repository can also expose a `ready` future that completes once loading is done (see `WaterIntakeRepository`).
+Every repository takes its dependencies as optional constructor parameters, so tests can inject fakes: `UserPreferences` and `WaterIntakeRepository` take a `prefsService` (and `WaterIntakeRepository` a `now` clock), the alert repositories (`StandUpAlertRepository`, `WaterAlertRepository`) take a `prefsService`, `notificationService` and `backgroundTaskService`, `MeditationSessionRepository` takes its three services, and `MeditationHistoryRepository` a `databaseService`. A repository can also expose a `ready` future that completes once loading is done (see `WaterIntakeRepository`).
 
 Two features with the same behaviour share an abstract base repository, and each feature gets a subclass with its own `static const` config (see `PeriodicAlertRepository`). Each subclass stays its own type, because Provider finds a repository by its type. Static members aren't inherited in Dart, so call the base's static helpers on the base class (`PeriodicAlertRepository.timeKey()`).
 
@@ -147,6 +151,8 @@ A time of day is stored as an `HH:mm` string (see `PeriodicAlertRepository.timeK
 View models never receive a `BuildContext` and never navigate. When a user action opens another screen, the screen calls `Navigator` and takes the arguments from its view model (see `HomeViewModel.sessionArguments`).
 
 When repository data can change while the screen is open, the view model listens to the repository and re-notifies, so the screen updates (see `WaterIntakeViewModel`, and `HomeViewModel`, which stays open below User settings, Pick an avatar and the alert screens). Remove those listeners in `dispose()`. When a setter changes repository data that the screen reads through the view model, the view model calls `notifyListeners()` itself (see `PickAvatarViewModel`). App-lifecycle hooks belong in the view model too, e.g. `WaterIntakeViewModel` uses an `AppLifecycleListener` to call `refreshDay()` on resume.
+
+A view model may write to an app-wide repository while its screen closes: `MeditationSessionViewModel` records the session in `MeditationHistoryRepository` at the end and from `dispose()` (leaving early). The repository outlives the screen, so the write still finishes. A view model that loads data for a choice the user can change quickly (the week in `MeditationHistoryViewModel`) numbers its loads and applies only the last one.
 
 ### Screens
 
@@ -252,7 +258,10 @@ flutter run -d chrome
 | `test/data/repositories/water_intake_repository_test.dart` | Adding and subtracting, persistence across instances, daily reset, `dateKey` format, `isGoalReached` |
 | `test/data/repositories/meditation_session_repository_test.dart` | Sound, screen-awake and vibration calls, including the "None" sound |
 | `test/ui/home/home_view_model_test.dart` | Values from preferences, session arguments, notifying when preferences change, the alert badges and tooltips following the stand-up and water alerts |
-| `test/ui/meditation_session/meditation_session_view_model_test.dart` | Automatic start, counting, pause and resume, the play button's label, end of session, leaving early |
+| `test/ui/meditation_session/meditation_session_view_model_test.dart` | Automatic start, counting, pause and resume, the play button's label, end of session, leaving early, recording the session in the history (full duration at the end, the time passed when leaving, nothing under a minute, paused time left out, once per run) |
+| `test/data/repositories/meditation_history_repository_test.dart` | `weekStart` and `addDays` (Sunday, year boundary, daylight saving), the 1-minute minimum, notifying only after a save, a failed save, minutes per day grouped by start date, the week's bounds, fallbacks on read errors, `firstSessionStart` |
+| `test/ui/meditation_history/meditation_history_view_model_test.dart` | Opening on the current week, minutes and total (rounded, "1 minute"), screen-reader labels with "today", today highlighted only with minutes and only in the current week, the previous and next limits, only the last requested week shown, week labels with the year, reloading on a new session, no listening after dispose |
+| `test/ui/meditation_history/meditation_history_screen_test.dart` | The screen fits in portrait and landscape at 1× and 2× text, the chart keeps at least its default height in portrait and fills the space otherwise, today highlighted, › and ‹ disabled |
 | `test/ui/water_intake/water_intake_view_model_test.dart` | Loaded only once the intake and the preferences have loaded, goal from preferences, progress above 1, notifications |
 | `test/ui/pick_avatar/pick_avatar_view_model_test.dart` | Selecting and saving an avatar, notifying only on change |
 | `test/ui/water_intake/water_intake_view_test.dart` | Rendering, semantics label, animation to a new level, `percentageFor` |
@@ -272,12 +281,15 @@ The `zen_ui` package has its own tests in `packages/zen_ui/test/`:
 | `components/zen_badge_test.dart` | Dot shown only while visible, its size and position inside the child's top-right corner, `attention` color |
 | `components/zen_controls_test.dart` | Round button (whole circle tappable, label, size and icon caps), chip, time field, typed dropdown, avatar (plain and in a picker), progress ring |
 | `components/zen_states_test.dart` | Disabled (40%, no taps, announced), pressed overlay while a finger is down, keyboard focus (doubled border without a size change, canvas also on a selected control and red in error, Enter activates, never shown after a touch), error (red inner border, green ring, error text announced), the chip's 48-tall tap area, the hint at 70% |
-| `components/zen_app_bar_test.dart` | App bar title, back button that pops with the "Back" tooltip, flat on the canvas; icon button tooltip and badge |
-| `goldens/zen_goldens_test.dart` | Golden images of every component, of the disabled, pressed, focus and error states, and of the type roles, with the real font (tag `golden`) |
+| `components/zen_app_bar_test.dart` | App bar title, back button that pops with the "Back" tooltip, flat on the canvas; icon button tooltip and badge, disabled at 40% without `onPressed` |
+| `components/zen_bar_chart_test.dart` | Bar heights on the axis, round axis steps without 0, bars square on one baseline, the minimum bar height, bar width rule, empty bars and chart, the highlighted bar in ink, labels that shrink together, one semantics node per bar, rising and jumping without animations |
+| `goldens/zen_goldens_test.dart` | Golden images of every component (the bar chart included), of the disabled, pressed, focus and error states, and of the type roles, with the real font (tag `golden`) |
 
 Patterns used in the tests:
 - Fake the storage with `SharedPreferences.setMockInitialValues({...})` in `setUp`, using the keys from `SharedPrefsService`, or inject a fake `prefsService` (see `user_preferences_test.dart`).
 - Fake the device services with the fakes in `test/data/services/fake_device_services.dart`. They record their calls instead of playing sound, keeping the screen on, vibrating, showing notifications (with their `sound`) or scheduling tasks. Set `FakeNotificationService.permissionGranted` to simulate a refused permission, `launchPayloadValue` for the notification that launched the app, and add a payload to `tapsController` to simulate a tap. Read `FakeBackgroundTaskService.scheduled` for the scheduled tasks.
+- Fake the database with `FakeDatabaseService` (`test/data/services/fake_database_service.dart`): it keeps the sessions in memory, records the queried ranges in `queries`, and throws on every call while `failing` is true. Subclass it to hold results back and test the order of loads (see `GatedDatabaseService` in `meditation_history_view_model_test.dart`).
+- `DatabaseService` itself has no unit test: `sqflite` needs a device, and `sqflite_common_ffi` (SQLite on the desktop) isn't used, because it brings in `sqlite3` with a native build hook. Check database changes on a device.
 - Wait for loading before asserting: `await repository.ready`, or loop until `userPreferences.prefsLoaded` is true.
 - Inject a fixed clock (`now: () => DateTime(...)`) to test date-dependent behaviour.
 - Test timers with `testWidgets`, which runs on fake time, so `await tester.pump(const Duration(seconds: 3))` moves a timer forward without waiting (see `meditation_session_view_model_test.dart`).
@@ -291,12 +303,13 @@ Patterns used in the tests:
 - **Classes:** `<Feature>Screen` and `<Feature>ViewModel`. Sub-widgets of a screen stay in the screen's file.
 - **Routes:** kebab-case paths in `routeName`, e.g. `/water-intake`.
 - **Storage keys:** `UPPER_SNAKE_CASE` constants in `SharedPrefsService`. The stored string is `snake_case`, with a unit suffix where it applies (e.g. `water_goal_ml`).
+- **Database tables and columns:** `UPPER_SNAKE_CASE` constants in `DatabaseService` (`MEDITATION_SESSIONS_TABLE`, `DURATION_SECONDS_COLUMN`). The names are `snake_case`, tables in the plural, columns with a unit suffix where it applies (e.g. `duration_seconds`).
 - **User-action handlers:** named after the control and the event, e.g. `addButtonPressed()`, `nameTextFieldOnChanged()`, `waterGoalSelected()`.
 
 ## Adding a feature
 
 1. Add any new options as an enum in `lib/domain/models` with a stable `id` (and a fallback for missing values).
-2. Add storage keys to `SharedPrefsService`, and the state to an existing repository or a new one. Register a new repository in the `MultiProvider` in `main.dart`.
+2. Add storage keys to `SharedPrefsService` (or, for a growing list of records such as a history, a table in `DatabaseService`, with a `DATABASE_VERSION` bump and an `onUpgrade` for existing databases), and the state to an existing repository or a new one. Register a new repository in the `MultiProvider` in `main.dart`.
 3. Create `lib/ui/<feature>/view_model/<feature>_view_model.dart` and `lib/ui/<feature>/widgets/<feature>_screen.dart` with a `routeName`, then register the route in `main.dart`.
 4. Build the layout from the `zen_ui` components, following the screen patterns in [DESIGN.md](DESIGN.md). A new reusable component goes in `packages/zen_ui` and in `widgetbook/lib/components.dart` (see "Building a new component" in DESIGN.md); a widget that only this feature uses stays in its `widgets/` folder.
 5. Add tests under the mirrored path in `test/`.
