@@ -4,7 +4,7 @@
 |---|---|
 | **Product** | Meditate App |
 | **Product version** | 0.6.0+8 |
-| **Last updated** | 2026-12-07 |
+| **Last updated** | 2026-12-08 |
 | **Owner** | thpir |
 | **Related documents** | [ARCHITECTURE.md](ARCHITECTURE.md) (code structure, conventions) · [DESIGN.md](DESIGN.md) (design system) · [README.md](README.md) (overview, screens) · [CHANGELOG.md](CHANGELOG.md) (release history) |
 
@@ -194,6 +194,8 @@ Every user choice is stored on the device right away and restored on the next la
 **FR-SES-02 · Timer display**
 - A circular control shows a play/pause icon, the elapsed time as `mm:ss` (large) and the total duration as `mm:ss` (small, e.g. `15:00`).
 - The elapsed time counts **up** from `00:00`, one step per second while the session runs.
+- The elapsed time is measured, not counted, so it doesn't drift: when the app is busy and an update comes late, the display catches up to the real time that went by. Time in pause isn't counted, and the part of a second that went by before a pause is kept. Changing the device's clock doesn't affect it.
+- The session ends when the measured time reaches the total duration, also when that moment was missed because the app was busy (FR-SES-07).
 - The avatar is shown above the control in portrait and to its left in landscape.
 
 **FR-SES-03 · Progress ring**
@@ -518,7 +520,7 @@ These are gaps in the current behaviour. They're listed here so the requirements
 | KL-01 | ~~Completed sessions aren't recorded: there is no history, statistics or streaks.~~ *Implemented* 2026-12-06: sessions are recorded and shown per week in the Meditation history (FR-HIS). Streaks and other statistics aren't part of it. | FR-SES-07, FR-HIS |
 | KL-02 | ~~A session ends without a completion screen or message: the timer silently resets to `00:00`.~~ *Implemented* 2026-12-07: a session ends in a completion view with a burst of confetti and a button to start again (FR-SES-09, FR-SES-10). | FR-SES-07, FR-SES-09 |
 | KL-03 | ~~There's no end sound. On devices without a vibrator or with vibration turned off, only the completion view (FR-SES-09) shows that the session ended, which the user doesn't notice with closed eyes.~~ *Implemented* 2026-12-07: a gong sounds once at the end of every session (FR-SES-07). | FR-SES-07 |
-| KL-04 | The timer counts one-second delays instead of measuring real elapsed time, so it can drift during long sessions. | FR-SES-02 |
+| KL-04 | ~~The timer counts one-second delays instead of measuring real elapsed time, so it can drift during long sessions.~~ *Implemented* 2026-12-08: the timer measures the elapsed time with a monotonic stopwatch and catches up when an update comes late (FR-SES-02). | FR-SES-02 |
 | KL-05 | Sessions don't handle the app lifecycle: there's no background audio service and no lock-screen or notification controls, and nothing defines what happens while the app is in the background or the screen is locked. | FR-SES-01, FR-SES-05 |
 | KL-06 | Leaving a session, also by tapping a water reminder, asks for no confirmation, and the session can't be resumed (only its time so far is recorded, FR-HIS-01). | FR-SES-08, FR-WAL-06 |
 | KL-07 | Water intake keeps only today's total: there's no history. | FR-WAT-09 |

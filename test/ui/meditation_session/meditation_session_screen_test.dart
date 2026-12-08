@@ -34,6 +34,7 @@ void main() {
       ),
       MeditationHistoryRepository(databaseService: FakeDatabaseService()),
       duration: MeditationDuration.min5,
+      stopwatch: tester.binding.clock.stopwatch,
     );
   }
 

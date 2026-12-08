@@ -2,6 +2,7 @@
 
 ## Next release
 
+- Made the meditation timer measure the real elapsed time instead of counting one-second delays, so it no longer drifts during long sessions and no longer counts twice after a quick pause and play.
 - Added a gong that sounds once at the end of every meditation session, also with the "None" background sound, so the end can be heard with closed eyes; it fades out smoothly instead of stopping abruptly.
 
 ## 0.6.0+8

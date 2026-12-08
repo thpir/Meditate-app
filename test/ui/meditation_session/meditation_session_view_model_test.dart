@@ -12,8 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/services/fake_database_service.dart';
 import '../../data/services/fake_device_services.dart';
 
-// testWidgets runs on fake time, so tester.pump(duration) drives the
-// one-second timer without waiting.
+// testWidgets runs on fake time, so tester.pump(duration) drives the timer
+// without waiting. The view model's stopwatch reads the same fake clock.
 void main() {
   late FakeAudioService audio;
   late FakeAudioService endSound;
@@ -37,6 +37,7 @@ void main() {
         MeditationHistoryRepository(databaseService: database),
         duration: MeditationDuration.min5,
         now: () => now,
+        stopwatch: TestWidgetsFlutterBinding.instance.clock.stopwatch,
       );
 
   /// Disposes [viewModel] and lets its pending timer tick run out.
@@ -98,6 +99,72 @@ void main() {
       'pause',
       'play',
     ]);
+
+    await disposeViewModel(tester, viewModel);
+  });
+
+  testWidgets('measures real time, so ticks that fire late do not drift', (
+    tester,
+  ) async {
+    final binding = tester.binding as AutomatedTestWidgetsFlutterBinding;
+    final viewModel = createViewModel();
+    await tester.pump(const Duration(seconds: 2));
+
+    // The app is busy for 2.5 seconds, so the next tick fires late.
+    binding.elapseBlocking(const Duration(milliseconds: 2500));
+    await tester.pump(Duration.zero);
+
+    expect(viewModel.timePassed, '00:04');
+
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(viewModel.timePassed, '00:05');
+
+    await disposeViewModel(tester, viewModel);
+  });
+
+  testWidgets('pausing keeps the part of a second that went by', (
+    tester,
+  ) async {
+    final viewModel = createViewModel();
+    await tester.pump(const Duration(milliseconds: 1600));
+    viewModel.playButtonPressed();
+    await tester.pump(const Duration(seconds: 5));
+
+    viewModel.playButtonPressed();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(viewModel.timePassed, '00:02');
+
+    await disposeViewModel(tester, viewModel);
+  });
+
+  testWidgets('pausing and playing quickly does not count twice', (
+    tester,
+  ) async {
+    final viewModel = createViewModel();
+    await tester.pump(const Duration(milliseconds: 500));
+    viewModel.playButtonPressed();
+    viewModel.playButtonPressed();
+    await tester.pump(const Duration(seconds: 3));
+
+    expect(viewModel.timePassed, '00:03');
+
+    await disposeViewModel(tester, viewModel);
+  });
+
+  testWidgets('a session that falls behind ends on time with its duration', (
+    tester,
+  ) async {
+    final binding = tester.binding as AutomatedTestWidgetsFlutterBinding;
+    final viewModel = createViewModel();
+    await tester.pump();
+
+    binding.elapseBlocking(const Duration(minutes: 6));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(viewModel.isCompleted, isTrue);
+    expect(database.sessions.single.duration, const Duration(minutes: 5));
 
     await disposeViewModel(tester, viewModel);
   });

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:meditate_app/data/repositories/meditation_history_repository.dart';
@@ -15,7 +16,17 @@ class MeditationSessionViewModel extends ChangeNotifier {
   final MeditationHistoryRepository _history;
   final DateTime Function() _now;
   final MeditationDuration duration;
+
+  /// Measures the time the current run has been playing, without the time
+  /// it was paused. A [Stopwatch] uses the monotonic clock, so a late timer
+  /// or a change of the device's clock doesn't make it drift.
+  final Stopwatch _stopwatch;
+
+  /// Fires at the next whole second of [_stopwatch], to update the display.
+  Timer? _ticker;
   var _isPlaying = false;
+
+  /// The whole seconds the current run has been playing, as shown.
   var _timePassed = 0;
   var _isCompleted = false;
   var _disposed = false;
@@ -24,14 +35,16 @@ class MeditationSessionViewModel extends ChangeNotifier {
   /// and kept while the session is paused and resumed.
   DateTime? _runStartedAt;
 
-  /// [now] can be injected for testing.
+  /// [now] and [stopwatch] can be injected for testing.
   MeditationSessionViewModel(
     this._userPreferences,
     this._session,
     this._history, {
     required this.duration,
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now {
+    Stopwatch Function()? stopwatch,
+  }) : _now = now ?? DateTime.now,
+       _stopwatch = (stopwatch ?? Stopwatch.new)() {
     _loggingService.d('constructing MeditationSessionViewModel');
     _initSession();
   }
@@ -41,6 +54,8 @@ class MeditationSessionViewModel extends ChangeNotifier {
     _loggingService.d('disposing MeditationSessionViewModel');
     _disposed = true;
     _isPlaying = false;
+    _stopTicker();
+    _updateTimePassed();
     // Leaving early records the time that went by. The history is app-wide,
     // so the write finishes after this screen is gone.
     if (_timePassed > 0) {
@@ -126,28 +141,58 @@ class MeditationSessionViewModel extends ChangeNotifier {
     }
     _isCompleted = false;
     _isPlaying = true;
+    _stopwatch.start();
     _session.play();
     notifyListeners();
-    await _timerTick();
+    _scheduleTick();
   }
 
-  Future<void> _timerTick() async {
-    while (_isPlaying) {
-      await Future.delayed(const Duration(seconds: 1));
-      if (_isPlaying) {
-        _timePassed++;
-        notifyListeners();
-      }
-      if (_sessionIsOver()) {
-        _pauseSession();
-        unawaited(_recordRun());
-        // _stopSession() notifies, so the screen shows the completion view.
-        _isCompleted = true;
-        _stopSession();
-        await _session.signalEnd();
-        break;
-      }
+  /// Schedules the next tick at the next whole second of the stopwatch, so
+  /// ticks that fire late never add up.
+  void _scheduleTick() {
+    _ticker?.cancel();
+    final untilNextSecond = 1000 - _stopwatch.elapsedMilliseconds % 1000;
+    _ticker = Timer(Duration(milliseconds: untilNextSecond), _tick);
+  }
+
+  void _tick() {
+    if (!_isPlaying) {
+      return;
     }
+    if (_updateTimePassed()) {
+      notifyListeners();
+    }
+    if (_sessionIsOver()) {
+      _endSession();
+    } else {
+      _scheduleTick();
+    }
+  }
+
+  /// Sets [_timePassed] to the whole seconds the stopwatch measured, at most
+  /// the session's duration. Returns whether it changed.
+  bool _updateTimePassed() {
+    final seconds = min(
+      _stopwatch.elapsed.inSeconds,
+      duration.duration.inSeconds,
+    );
+    final changed = seconds != _timePassed;
+    _timePassed = seconds;
+    return changed;
+  }
+
+  Future<void> _endSession() async {
+    _pauseSession();
+    unawaited(_recordRun());
+    // _stopSession() notifies, so the screen shows the completion view.
+    _isCompleted = true;
+    _stopSession();
+    await _session.signalEnd();
+  }
+
+  void _stopTicker() {
+    _ticker?.cancel();
+    _ticker = null;
   }
 
   bool _sessionIsOver() => _timePassed >= duration.duration.inSeconds;
@@ -168,11 +213,15 @@ class MeditationSessionViewModel extends ChangeNotifier {
 
   void _pauseSession() {
     _isPlaying = false;
+    _stopwatch.stop();
+    _stopTicker();
+    _updateTimePassed();
     _session.pause();
     notifyListeners();
   }
 
   void _stopSession() {
+    _stopwatch.reset();
     _timePassed = 0;
     _session.stop();
     notifyListeners();
