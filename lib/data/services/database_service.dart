@@ -5,11 +5,8 @@ import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// One recorded meditation session, as stored in the database.
-typedef MeditationSessionRow = ({
-  DateTime startedAt,
-  Duration duration,
-  Duration plannedDuration,
-});
+typedef MeditationSessionRow =
+    ({DateTime startedAt, Duration duration, Duration plannedDuration});
 
 /// Wraps `sqflite`: the app's SQLite database, `meditate.db`.
 ///

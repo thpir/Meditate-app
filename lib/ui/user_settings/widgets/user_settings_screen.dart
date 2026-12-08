@@ -48,7 +48,10 @@ class UserSettingsList extends StatelessWidget {
               child: ZenDropdown<WaterGoal>(
                 entries: [
                   for (final goal in WaterGoal.values)
-                    DropdownMenuEntry(label: '${goal.name} per day', value: goal),
+                    DropdownMenuEntry(
+                      label: '${goal.name} per day',
+                      value: goal,
+                    ),
                 ],
                 initialSelection: viewModel.waterGoal,
                 leadingIcon: Icons.water_drop_outlined,

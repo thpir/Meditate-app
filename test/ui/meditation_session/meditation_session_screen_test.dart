@@ -28,6 +28,7 @@ void main() {
       MeditationSessionRepository(
         sound: MeditationSound.none,
         audioService: FakeAudioService(),
+        endSoundService: FakeAudioService(),
         screenWakeService: FakeScreenWakeService(),
         vibrationService: FakeVibrationService(),
       ),

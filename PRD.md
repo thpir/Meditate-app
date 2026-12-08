@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | Meditate App |
-| **Product version** | 0.5.0+7 |
+| **Product version** | 0.6.0+8 |
 | **Last updated** | 2026-12-07 |
 | **Owner** | thpir |
 | **Related documents** | [ARCHITECTURE.md](ARCHITECTURE.md) (code structure, conventions) · [DESIGN.md](DESIGN.md) (design system) · [README.md](README.md) (overview, screens) · [CHANGELOG.md](CHANGELOG.md) (release history) |
@@ -216,7 +216,8 @@ Every user choice is stored on the device right away and restored on the next la
 When the elapsed time reaches the total duration:
 - The timer and the sound stop.
 - The circular control gives way to the completion view (FR-SES-09), and a burst of confetti falls over the screen (FR-SES-10).
-- If the device has a vibrator, it vibrates with the pattern 400 ms on, 200 ms off, 400 ms on, 200 ms off, 800 ms on.
+- A gong (about 1.5 seconds, bundled with the app) sounds once and fades out smoothly to silence, also when the background sound is "None". It plays at the media volume. Starting again and reaching the end once more sounds it again. Leaving the session screen while it sounds stops it.
+- At the same moment, if the device has a vibrator, it vibrates with the pattern 400 ms on, 200 ms off, 400 ms on, 200 ms off, 800 ms on.
 - The user stays on the session screen.
 - The completed session is recorded in the meditation history with its full duration (FR-HIS-01).
 
@@ -516,7 +517,7 @@ These are gaps in the current behaviour. They're listed here so the requirements
 |---|---|---|
 | KL-01 | ~~Completed sessions aren't recorded: there is no history, statistics or streaks.~~ *Implemented* 2026-12-06: sessions are recorded and shown per week in the Meditation history (FR-HIS). Streaks and other statistics aren't part of it. | FR-SES-07, FR-HIS |
 | KL-02 | ~~A session ends without a completion screen or message: the timer silently resets to `00:00`.~~ *Implemented* 2026-12-07: a session ends in a completion view with a burst of confetti and a button to start again (FR-SES-09, FR-SES-10). | FR-SES-07, FR-SES-09 |
-| KL-03 | There's no end sound. On devices without a vibrator or with vibration turned off, only the completion view (FR-SES-09) shows that the session ended, which the user doesn't notice with closed eyes. | FR-SES-07 |
+| KL-03 | ~~There's no end sound. On devices without a vibrator or with vibration turned off, only the completion view (FR-SES-09) shows that the session ended, which the user doesn't notice with closed eyes.~~ *Implemented* 2026-12-07: a gong sounds once at the end of every session (FR-SES-07). | FR-SES-07 |
 | KL-04 | The timer counts one-second delays instead of measuring real elapsed time, so it can drift during long sessions. | FR-SES-02 |
 | KL-05 | Sessions don't handle the app lifecycle: there's no background audio service and no lock-screen or notification controls, and nothing defines what happens while the app is in the background or the screen is locked. | FR-SES-01, FR-SES-05 |
 | KL-06 | Leaving a session, also by tapping a water reminder, asks for no confirmation, and the session can't be resumed (only its time so far is recorded, FR-HIS-01). | FR-SES-08, FR-WAL-06 |
@@ -535,3 +536,4 @@ These are gaps in the current behaviour. They're listed here so the requirements
 | KL-19 | The reminders use the app's launcher icon as their small notification icon, which Android shows as a plain circle in the status bar and notification. | FR-STA-06, FR-WAL-06 |
 | KL-20 | A water reminder that is already showing isn't withdrawn when the goal is reached afterwards, and logging water doesn't move the next check. The sound can't be chosen in the app, only changed per channel in the phone's settings. | FR-WAL-06, FR-WAL-07, FR-WAL-08 |
 | KL-21 | A session is recorded only when it ends or the user leaves its screen: a session that is running when the app is closed (by Android, by swiping it away or by a crash) isn't recorded. A session that runs past midnight counts entirely on the day it started, and the history follows the device's local clock, so changing the clock or time zone can put sessions on another day. | FR-HIS-01, FR-HIS-03 |
+| KL-22 | The end-of-session gong can't be turned off, changed or set to its own volume. It follows the media volume, so it also sounds when the phone is set to silent, and it doesn't sound when the media volume is down. | FR-SES-07 |

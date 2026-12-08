@@ -10,12 +10,11 @@ void main() {
   /// Monday 30 November 2026.
   final monday = DateTime(2026, 11, 30);
 
-  Future<void> record(DateTime startedAt, int seconds) =>
-      history.recordSession(
-        startedAt: startedAt,
-        duration: Duration(seconds: seconds),
-        plannedDuration: const Duration(minutes: 10),
-      );
+  Future<void> record(DateTime startedAt, int seconds) => history.recordSession(
+    startedAt: startedAt,
+    duration: Duration(seconds: seconds),
+    plannedDuration: const Duration(minutes: 10),
+  );
 
   setUp(() {
     database = FakeDatabaseService();
@@ -134,14 +133,17 @@ void main() {
       );
     });
 
-    test('a session counts on the day it started, also past midnight', () async {
-      await record(DateTime(2026, 12, 1, 23, 50), 1200);
+    test(
+      'a session counts on the day it started, also past midnight',
+      () async {
+        await record(DateTime(2026, 12, 1, 23, 50), 1200);
 
-      final totals = await history.dailyTotals(monday);
+        final totals = await history.dailyTotals(monday);
 
-      expect(totals[1], const Duration(minutes: 20));
-      expect(totals[2], Duration.zero);
-    });
+        expect(totals[1], const Duration(minutes: 20));
+        expect(totals[2], Duration.zero);
+      },
+    );
 
     test('is 7 zeros without sessions', () async {
       expect(await history.dailyTotals(monday), List.filled(7, Duration.zero));

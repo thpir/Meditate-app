@@ -14,13 +14,16 @@ class FakeAudioService implements AudioService {
   Completer<void>? loading;
 
   @override
-  Future<void> initiateAudio(String path) async {
-    calls.add('load $path');
+  Future<void> initiateAudio(String path, {bool loop = true}) async {
+    calls.add(loop ? 'load $path' : 'load $path once');
     await loading?.future;
   }
 
   @override
   void playAudio() => calls.add('play');
+
+  @override
+  Future<void> playAudioFromStart() async => calls.add('play from start');
 
   @override
   void pauseAudio() => calls.add('pause');

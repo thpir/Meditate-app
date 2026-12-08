@@ -16,6 +16,7 @@ import '../../data/services/fake_device_services.dart';
 // one-second timer without waiting.
 void main() {
   late FakeAudioService audio;
+  late FakeAudioService endSound;
   late FakeScreenWakeService screenWake;
   late FakeVibrationService vibration;
   late FakeDatabaseService database;
@@ -29,6 +30,7 @@ void main() {
         MeditationSessionRepository(
           sound: MeditationSound.birds,
           audioService: audio,
+          endSoundService: endSound,
           screenWakeService: screenWake,
           vibrationService: vibration,
         ),
@@ -49,6 +51,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     audio = FakeAudioService();
+    endSound = FakeAudioService();
     screenWake = FakeScreenWakeService();
     vibration = FakeVibrationService();
     database = FakeDatabaseService();
@@ -128,9 +131,12 @@ void main() {
     await disposeViewModel(tester, viewModel);
   });
 
-  testWidgets('at the end it stops, resets and vibrates', (tester) async {
+  testWidgets('at the end it stops, resets, sounds the gong and vibrates', (
+    tester,
+  ) async {
     final viewModel = createViewModel();
     await tester.pump();
+    expect(endSound.calls, ['load assets/audio/gong.wav once']);
 
     await tester.pump(const Duration(minutes: 5));
 
@@ -144,11 +150,28 @@ void main() {
       'pause',
       'stop',
     ]);
+    expect(endSound.calls, [
+      'load assets/audio/gong.wav once',
+      'play from start',
+    ]);
     expect(vibration.patterns, [
       MeditationSessionRepository.endOfSessionVibrationPattern,
     ]);
 
     await disposeViewModel(tester, viewModel);
+  });
+
+  testWidgets('the gong sounds only at the end, not when pausing or leaving', (
+    tester,
+  ) async {
+    final viewModel = createViewModel();
+    await tester.pump(const Duration(minutes: 2));
+    viewModel.playButtonPressed();
+    await tester.pump(const Duration(minutes: 1));
+
+    await disposeViewModel(tester, viewModel);
+
+    expect(endSound.calls, ['load assets/audio/gong.wav once', 'dispose']);
   });
 
   group('completion view', () {
@@ -206,7 +229,12 @@ void main() {
       expect(viewModel.timePassed, '00:03');
       expect(audio.calls.last, 'play');
 
-      await tester.pump(const Duration(minutes: 2));
+      await tester.pump(const Duration(minutes: 5));
+      expect(
+        endSound.calls.where((call) => call == 'play from start'),
+        hasLength(2),
+      );
+
       await disposeViewModel(tester, viewModel);
 
       expect(database.sessions.map((session) => session.startedAt), [

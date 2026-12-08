@@ -13,7 +13,7 @@ Set your meditation duration and background sound, then start a session. In the 
 <img src="screenshots/home.png" alt="Home Screen" width="300"/>
 
 ### Session
-A countdown timer with audio playback and a vibration notification when the session ends. At the end, the timer gives way to a "Well done" message with a burst of confetti and a button to start again.
+A countdown timer with audio playback, and a gong and a vibration when the session ends. At the end, the timer gives way to a "Well done" message with a burst of confetti and a button to start again.
 
 <img src="screenshots/session.png" alt="Session Screen" width="300"/>
 

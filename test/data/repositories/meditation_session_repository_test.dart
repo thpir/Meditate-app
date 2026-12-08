@@ -6,6 +6,7 @@ import '../services/fake_device_services.dart';
 
 void main() {
   late FakeAudioService audio;
+  late FakeAudioService endSound;
   late FakeScreenWakeService screenWake;
   late FakeVibrationService vibration;
 
@@ -13,21 +14,24 @@ void main() {
       MeditationSessionRepository(
         sound: sound,
         audioService: audio,
+        endSoundService: endSound,
         screenWakeService: screenWake,
         vibrationService: vibration,
       );
 
   setUp(() {
     audio = FakeAudioService();
+    endSound = FakeAudioService();
     screenWake = FakeScreenWakeService();
     vibration = FakeVibrationService();
   });
 
-  test('open keeps the screen on and loads the sound', () async {
+  test('open keeps the screen on and loads both sounds', () async {
     await createRepository(MeditationSound.birds).open();
 
     expect(screenWake.isOn, isTrue);
     expect(audio.calls, ['load assets/audio/birds.mp3']);
+    expect(endSound.calls, ['load assets/audio/gong.wav once']);
   });
 
   test('play, pause and stop control the sound', () {
@@ -53,11 +57,40 @@ void main() {
     expect(screenWake.calls, ['on', 'off']);
   });
 
-  test('signalEnd vibrates with the end-of-session pattern', () async {
-    await createRepository(MeditationSound.none).signalEnd();
+  test('play, pause and stop leave the end sound alone', () async {
+    final repository = createRepository(MeditationSound.ocean);
 
+    await repository.open();
+    repository.play();
+    repository.pause();
+    repository.stop();
+
+    expect(endSound.calls, ['load assets/audio/gong.wav once']);
+  });
+
+  test('signalEnd sounds the gong and vibrates with the end-of-session '
+      'pattern', () async {
+    final repository = createRepository(MeditationSound.birds);
+
+    await repository.open();
+    await repository.signalEnd();
+
+    expect(endSound.calls.last, 'play from start');
+    expect(audio.calls, ['load assets/audio/birds.mp3']);
     expect(vibration.patterns, [
       [0, 400, 200, 400, 200, 800],
+    ]);
+  });
+
+  test('signalEnd also sounds the gong with the None sound', () async {
+    final repository = createRepository(MeditationSound.none);
+
+    await repository.open();
+    await repository.signalEnd();
+
+    expect(endSound.calls, [
+      'load assets/audio/gong.wav once',
+      'play from start',
     ]);
   });
 
@@ -69,5 +102,6 @@ void main() {
 
     expect(screenWake.isOn, isFalse);
     expect(audio.calls.last, 'dispose');
+    expect(endSound.calls.last, 'dispose');
   });
 }

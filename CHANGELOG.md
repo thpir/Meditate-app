@@ -1,5 +1,9 @@
 # Changelog
 
+## Next release
+
+- Added a gong that sounds once at the end of every meditation session, also with the "None" background sound, so the end can be heard with closed eyes; it fades out smoothly instead of stopping abruptly.
+
 ## 0.6.0+8
 
 - Added DESIGN.md.

@@ -74,7 +74,9 @@ class MeditationHistoryRepository extends ChangeNotifier {
       );
       for (final session in sessions) {
         final start = session.startedAt;
-        final index = days.indexOf(DateTime(start.year, start.month, start.day));
+        final index = days.indexOf(
+          DateTime(start.year, start.month, start.day),
+        );
         if (index >= 0) {
           totals[index] += session.duration;
         }
