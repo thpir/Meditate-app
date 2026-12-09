@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meditate_app/data/repositories/meditation_history_repository.dart';
 import 'package:meditate_app/data/repositories/meditation_session_repository.dart';
 import 'package:meditate_app/data/repositories/user_preferences.dart';
+import 'package:meditate_app/data/services/audio_focus_service.dart';
+import 'package:meditate_app/data/services/media_session_service.dart';
 import 'package:meditate_app/domain/models/meditation_duration.dart';
 import 'package:meditate_app/domain/models/meditation_sound.dart';
 import 'package:meditate_app/ui/meditation_session/view_model/meditation_session_view_model.dart';
@@ -20,25 +22,32 @@ void main() {
   late FakeScreenWakeService screenWake;
   late FakeVibrationService vibration;
   late FakeDatabaseService database;
+  late FakeMediaSessionService mediaSession;
+  late FakeAudioFocusService audioFocus;
 
   /// The clock the view model reads when a run starts.
   var now = DateTime(2026, 12, 6, 8, 30);
 
-  MeditationSessionViewModel createViewModel({UserPreferences? userPrefs}) =>
-      MeditationSessionViewModel(
-        userPrefs ?? UserPreferences(),
-        MeditationSessionRepository(
-          sound: MeditationSound.birds,
-          audioService: audio,
-          endSoundService: endSound,
-          screenWakeService: screenWake,
-          vibrationService: vibration,
-        ),
-        MeditationHistoryRepository(databaseService: database),
-        duration: MeditationDuration.min5,
-        now: () => now,
-        stopwatch: TestWidgetsFlutterBinding.instance.clock.stopwatch,
-      );
+  MeditationSessionViewModel createViewModel({
+    UserPreferences? userPrefs,
+    MeditationSound sound = MeditationSound.birds,
+    MeditationDuration duration = MeditationDuration.min5,
+  }) => MeditationSessionViewModel(
+    userPrefs ?? UserPreferences(),
+    MeditationSessionRepository(
+      sound: sound,
+      audioService: audio,
+      endSoundService: endSound,
+      screenWakeService: screenWake,
+      vibrationService: vibration,
+      mediaSessionService: mediaSession,
+      audioFocusService: audioFocus,
+    ),
+    MeditationHistoryRepository(databaseService: database),
+    duration: duration,
+    now: () => now,
+    stopwatch: TestWidgetsFlutterBinding.instance.clock.stopwatch,
+  );
 
   /// Disposes [viewModel] and lets its pending timer tick run out.
   Future<void> disposeViewModel(
@@ -56,6 +65,8 @@ void main() {
     screenWake = FakeScreenWakeService();
     vibration = FakeVibrationService();
     database = FakeDatabaseService();
+    mediaSession = FakeMediaSessionService();
+    audioFocus = FakeAudioFocusService();
     now = DateTime(2026, 12, 6, 8, 30);
   });
 
@@ -435,6 +446,243 @@ void main() {
         DateTime(2026, 12, 6, 9),
       ]);
       expect(database.sessions.last.duration, const Duration(minutes: 2));
+    });
+  });
+
+  group('outside the screen', () {
+    /// Simulates a button pressed in the notification and lets it arrive.
+    Future<void> press(WidgetTester tester, MediaCommand command) async {
+      mediaSession.commandsController.add(command);
+      await tester.pump();
+    }
+
+    /// Simulates a change in the audio focus and lets it arrive.
+    Future<void> focus(WidgetTester tester, AudioFocusEvent event) async {
+      audioFocus.eventsController.add(event);
+      await tester.pump();
+    }
+
+    testWidgets('the notification is titled with the duration and the sound', (
+      tester,
+    ) async {
+      final viewModel = createViewModel(duration: MeditationDuration.min15);
+      await tester.pump();
+
+      expect(viewModel.mediaTitle, 'Meditation');
+      expect(viewModel.mediaSubtitle, '15 minutes · Birds');
+      expect(
+        mediaSession.calls.first,
+        'show Meditation, 15 minutes · Birds, '
+        '15 min',
+      );
+
+      await disposeViewModel(tester, viewModel);
+    });
+
+    testWidgets('the notification leaves out the None sound', (tester) async {
+      final viewModel = createViewModel(sound: MeditationSound.none);
+      await tester.pump();
+
+      expect(viewModel.mediaSubtitle, '5 minutes');
+
+      await disposeViewModel(tester, viewModel);
+    });
+
+    testWidgets('the notification follows play and pause with the position', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 2500));
+
+      viewModel.playButtonPressed();
+      await tester.pump(const Duration(seconds: 3));
+      viewModel.playButtonPressed();
+
+      expect(mediaSession.calls.skip(1), [
+        'playing at 0 ms',
+        'paused at 2500 ms',
+        'playing at 2500 ms',
+      ]);
+
+      await disposeViewModel(tester, viewModel);
+    });
+
+    testWidgets('pause and play in the notification pause and resume', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump(const Duration(seconds: 2));
+
+      await press(tester, MediaCommand.pause);
+      await tester.pump(const Duration(seconds: 5));
+
+      expect(viewModel.isPlaying, isFalse);
+      expect(viewModel.timePassed, '00:02');
+
+      await press(tester, MediaCommand.play);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(viewModel.isPlaying, isTrue);
+      expect(viewModel.timePassed, '00:03');
+      expect(audio.calls.skip(1), ['play', 'pause', 'play']);
+
+      await disposeViewModel(tester, viewModel);
+    });
+
+    testWidgets('play in the notification after the end starts again', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump();
+      await tester.pump(const Duration(minutes: 5));
+      expect(viewModel.isCompleted, isTrue);
+      expect(mediaSession.calls.last, 'hide');
+
+      await press(tester, MediaCommand.play);
+
+      expect(viewModel.isCompleted, isFalse);
+      expect(viewModel.isPlaying, isTrue);
+      expect(mediaSession.calls.last, 'playing at 0 ms');
+
+      await disposeViewModel(tester, viewModel);
+    });
+
+    testWidgets('stop asks to close and leaves the session right away', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 90));
+      var notified = false;
+      viewModel.addListener(() => notified = true);
+
+      await press(tester, MediaCommand.stop);
+
+      expect(viewModel.closeRequested, isTrue);
+      expect(notified, isTrue);
+      expect(viewModel.isPlaying, isFalse);
+      expect(mediaSession.calls.last, 'hide');
+      expect(screenWake.isOn, isFalse);
+      expect(audio.calls.last, 'dispose');
+      expect(database.sessions.single.duration, const Duration(seconds: 90));
+
+      // The screen closes afterwards: nothing is recorded twice.
+      await disposeViewModel(tester, viewModel);
+      expect(database.sessions, hasLength(1));
+      expect(audio.calls.where((call) => call == 'dispose'), hasLength(1));
+    });
+
+    testWidgets('swiping the app away closes only a paused session', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump(const Duration(seconds: 2));
+
+      await press(tester, MediaCommand.taskRemoved);
+      expect(viewModel.closeRequested, isFalse);
+      expect(viewModel.isPlaying, isTrue);
+
+      viewModel.playButtonPressed();
+      await press(tester, MediaCommand.taskRemoved);
+      expect(viewModel.closeRequested, isTrue);
+
+      await disposeViewModel(tester, viewModel);
+    });
+
+    testWidgets('an interruption pauses the session and resumes it after', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump(const Duration(seconds: 2));
+
+      await focus(tester, AudioFocusEvent.lost);
+      await tester.pump(const Duration(minutes: 1));
+
+      expect(viewModel.isPlaying, isFalse);
+      expect(viewModel.timePassed, '00:02');
+
+      await focus(tester, AudioFocusEvent.regained);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(viewModel.isPlaying, isTrue);
+      expect(viewModel.timePassed, '00:03');
+      expect(audio.calls.skip(1), ['play', 'pause', 'play']);
+
+      await disposeViewModel(tester, viewModel);
+    });
+
+    testWidgets('an interruption does not resume a session the user paused', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump(const Duration(seconds: 2));
+      viewModel.playButtonPressed();
+
+      await focus(tester, AudioFocusEvent.lost);
+      await focus(tester, AudioFocusEvent.regained);
+
+      expect(viewModel.isPlaying, isFalse);
+
+      await disposeViewModel(tester, viewModel);
+    });
+
+    testWidgets('pressing pause and play during an interruption ends the '
+        'automatic resume', (tester) async {
+      final viewModel = createViewModel();
+      await tester.pump(const Duration(seconds: 2));
+
+      await focus(tester, AudioFocusEvent.lost);
+      viewModel.playButtonPressed();
+      viewModel.playButtonPressed();
+      await focus(tester, AudioFocusEvent.regained);
+
+      expect(viewModel.isPlaying, isFalse);
+
+      await disposeViewModel(tester, viewModel);
+    });
+
+    testWidgets('losing the audio output pauses without resuming', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump(const Duration(seconds: 2));
+
+      await focus(tester, AudioFocusEvent.lost);
+      await focus(tester, AudioFocusEvent.outputLost);
+      await focus(tester, AudioFocusEvent.regained);
+
+      expect(viewModel.isPlaying, isFalse);
+
+      await disposeViewModel(tester, viewModel);
+    });
+
+    testWidgets('the None sound keeps running through an interruption', (
+      tester,
+    ) async {
+      final viewModel = createViewModel(sound: MeditationSound.none);
+      await tester.pump(const Duration(seconds: 2));
+
+      await focus(tester, AudioFocusEvent.lost);
+
+      expect(viewModel.isPlaying, isTrue);
+      expect(audioFocus.calls, isEmpty);
+
+      await disposeViewModel(tester, viewModel);
+    });
+
+    testWidgets('nothing outside the screen starts a session that was left', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump(const Duration(seconds: 2));
+      await viewModel.dispose();
+
+      await press(tester, MediaCommand.play);
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(viewModel.isPlaying, isFalse);
+      expect(audio.calls.last, 'dispose');
     });
   });
 }

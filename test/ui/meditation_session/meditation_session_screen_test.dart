@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:meditate_app/data/repositories/meditation_history_repository.dart';
 import 'package:meditate_app/data/repositories/meditation_session_repository.dart';
 import 'package:meditate_app/data/repositories/user_preferences.dart';
+import 'package:meditate_app/data/services/media_session_service.dart';
 import 'package:meditate_app/domain/models/meditation_duration.dart';
 import 'package:meditate_app/domain/models/meditation_sound.dart';
 import 'package:meditate_app/ui/meditation_session/view_model/meditation_session_view_model.dart';
@@ -20,7 +21,11 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   /// A 5-minute session on fake services. It starts by itself.
-  Future<MeditationSessionViewModel> startSession(WidgetTester tester) async {
+  Future<MeditationSessionViewModel> startSession(
+    WidgetTester tester, {
+    FakeMediaSessionService? mediaSession,
+    FakeDatabaseService? database,
+  }) async {
     final userPrefs = UserPreferences();
     await tester.pump();
     return MeditationSessionViewModel(
@@ -31,8 +36,12 @@ void main() {
         endSoundService: FakeAudioService(),
         screenWakeService: FakeScreenWakeService(),
         vibrationService: FakeVibrationService(),
+        mediaSessionService: mediaSession ?? FakeMediaSessionService(),
+        audioFocusService: FakeAudioFocusService(),
       ),
-      MeditationHistoryRepository(databaseService: FakeDatabaseService()),
+      MeditationHistoryRepository(
+        databaseService: database ?? FakeDatabaseService(),
+      ),
       duration: MeditationDuration.min5,
       stopwatch: tester.binding.clock.stopwatch,
     );
@@ -204,4 +213,55 @@ void main() {
       );
     }
   }
+
+  testWidgets('stop in the notification closes the screen', (tester) async {
+    final mediaSession = FakeMediaSessionService();
+    final database = FakeDatabaseService();
+    final viewModel = await startSession(
+      tester,
+      mediaSession: mediaSession,
+      database: database,
+    );
+    tester.view.physicalSize = phone;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ZenTheme.materialTheme(),
+        home: Builder(
+          builder:
+              (context) => TextButton(
+                onPressed:
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder:
+                            (_) => ChangeNotifierProvider.value(
+                              value: viewModel,
+                              child: const Scaffold(body: SessionBody()),
+                            ),
+                      ),
+                    ),
+                child: const Text('Home'),
+              ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Home'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 90));
+    expect(ring, findsOneWidget);
+
+    mediaSession.commandsController.add(MediaCommand.stop);
+    // The command arrives, the screen pops, and its exit transition runs.
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(ring, findsNothing);
+    expect(find.text('Home'), findsOneWidget);
+    expect(database.sessions.single.duration, const Duration(seconds: 91));
+
+    await endTest(tester, viewModel);
+  });
 }

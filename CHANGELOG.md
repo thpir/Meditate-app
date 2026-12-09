@@ -1,7 +1,17 @@
 # Changelog
 
+All notable changes to Meditate app, per release. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+Every change that users notice gets a short note under
+**Next release**, in the same change as the code, under one of these headings:
+Added, Changed, Deprecated, Removed, Fixed, Security. When a release is made,
+the maintainer renames **Next release** to its version and date
+(`## [1.0.0] - 2027-01-15`) and starts a new, empty **Next release** above it.
+
 ## Next release
 
+- Made meditation sessions keep running, on time, in the background and with the screen locked, with a media notification and lock-screen player (play/pause, stop and progress), headset buttons, and a pause when a phone call or unplugged headphones interrupt the sound, resuming by itself after a call.
 - Made the meditation timer measure the real elapsed time instead of counting one-second delays, so it no longer drifts during long sessions and no longer counts twice after a quick pause and play.
 - Added a gong that sounds once at the end of every meditation session, also with the "None" background sound, so the end can be heard with closed eyes; it fades out smoothly instead of stopping abruptly.
 

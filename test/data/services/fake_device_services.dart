@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:meditate_app/data/services/audio_focus_service.dart';
 import 'package:meditate_app/data/services/audio_service.dart';
 import 'package:meditate_app/data/services/background_task_service.dart';
+import 'package:meditate_app/data/services/media_session_service.dart';
 import 'package:meditate_app/data/services/notification_service.dart';
 import 'package:meditate_app/data/services/screen_wake_service.dart';
 import 'package:meditate_app/data/services/vibration_service.dart';
@@ -147,4 +149,50 @@ class FakeBackgroundTaskService implements BackgroundTaskService {
 
   @override
   Future<bool> isScheduled(String name) async => scheduled.containsKey(name);
+}
+
+/// Records the media session instead of showing a notification.
+class FakeMediaSessionService implements MediaSessionService {
+  final calls = <String>[];
+
+  /// Add a command to simulate a button pressed in the notification.
+  final commandsController = StreamController<MediaCommand>.broadcast();
+
+  @override
+  Stream<MediaCommand> get commands => commandsController.stream;
+
+  @override
+  void show({
+    required String title,
+    required String subtitle,
+    required Duration duration,
+  }) => calls.add('show $title, $subtitle, ${duration.inMinutes} min');
+
+  @override
+  void setPlaying(bool playing, {required Duration position}) => calls.add(
+    '${playing ? 'playing' : 'paused'} at ${position.inMilliseconds} ms',
+  );
+
+  @override
+  void hide() => calls.add('hide');
+}
+
+/// Records the audio focus calls instead of taking the focus.
+class FakeAudioFocusService implements AudioFocusService {
+  final calls = <String>[];
+
+  /// Add an event to simulate a phone call or unplugged headphones.
+  final eventsController = StreamController<AudioFocusEvent>.broadcast();
+
+  /// Whether something listens to [events].
+  bool get isListened => eventsController.hasListener;
+
+  @override
+  Stream<AudioFocusEvent> get events => eventsController.stream;
+
+  @override
+  Future<void> activate() async => calls.add('activate');
+
+  @override
+  Future<void> deactivate() async => calls.add('deactivate');
 }

@@ -186,7 +186,7 @@ Every user choice is stored on the device right away and restored on the next la
 
 ### 7.3 Meditation session (FR-SES)
 
-*Source: `lib/ui/meditation_session/`, `lib/data/services/audio_service.dart`*
+*Source: `lib/ui/meditation_session/`, `lib/data/repositories/meditation_session_repository.dart`, `lib/data/services/audio_service.dart`, `lib/data/services/media_session_service.dart`, `lib/data/services/audio_focus_service.dart`*
 
 **FR-SES-01 · Automatic start**
 - When the session screen opens, the timer starts and the selected sound (if any) starts playing, with no extra tap.
@@ -195,6 +195,7 @@ Every user choice is stored on the device right away and restored on the next la
 - A circular control shows a play/pause icon, the elapsed time as `mm:ss` (large) and the total duration as `mm:ss` (small, e.g. `15:00`).
 - The elapsed time counts **up** from `00:00`, one step per second while the session runs.
 - The elapsed time is measured, not counted, so it doesn't drift: when the app is busy and an update comes late, the display catches up to the real time that went by. Time in pause isn't counted, and the part of a second that went by before a pause is kept. Changing the device's clock doesn't affect it.
+- It keeps being measured, on time, while the app is in the background or the screen is locked (FR-SES-11).
 - The session ends when the measured time reaches the total duration, also when that moment was missed because the app was busy (FR-SES-07).
 - The avatar is shown above the control in portrait and to its left in landscape.
 
@@ -206,8 +207,9 @@ Every user choice is stored on the device right away and restored on the next la
 - Tapping it while paused resumes both from where they stopped, and the icon changes to pause.
 
 **FR-SES-05 · Background sound**
-- The selected sound loops without a break until the session ends or the user leaves.
-- With "None", the session is silent.
+- The selected sound loops without a break until the session ends or the user leaves, also while the app is in the background or the screen is locked (FR-SES-11).
+- While a sound plays, the app holds the audio focus, so other apps' audio stops, and a phone call or unplugged headphones pause the session (FR-SES-13).
+- With "None", the session is silent and leaves the audio focus alone: music that another app plays keeps playing.
 - If the sound can't be loaded or played, the session carries on silently (NFR-REL-02).
 
 **FR-SES-06 · Screen stays on**
@@ -220,11 +222,14 @@ When the elapsed time reaches the total duration:
 - The circular control gives way to the completion view (FR-SES-09), and a burst of confetti falls over the screen (FR-SES-10).
 - A gong (about 1.5 seconds, bundled with the app) sounds once and fades out smoothly to silence, also when the background sound is "None". It plays at the media volume. Starting again and reaching the end once more sounds it again. Leaving the session screen while it sounds stops it.
 - At the same moment, if the device has a vibrator, it vibrates with the pattern 400 ms on, 200 ms off, 400 ms on, 200 ms off, 800 ms on.
+- This also happens on time while the app is in the background or the screen is locked (FR-SES-11). The gong doesn't take the audio focus, so with "None" it sounds over the user's own music.
+- Right after the gong starts, the session's notification goes away (FR-SES-12).
 - The user stays on the session screen.
 - The completed session is recorded in the meditation history with its full duration (FR-HIS-01).
 
 **FR-SES-08 · Leaving a session**
 - The back arrow (top left) or the system back gesture returns to Home at any time, without confirmation.
+- Stop in the session's notification does the same, and so does swiping the app away from the recent apps while the session is paused (FR-SES-12). Then the session stops right away, also while the app is in the background, and the screen returns to Home.
 - Leaving stops the timer and the sound immediately, and the session can't be resumed.
 - The time that went by, without the time it was paused, is recorded in the meditation history when it is at least 1 minute (FR-HIS-01).
 
@@ -239,6 +244,28 @@ When the elapsed time reaches the total duration:
 - When the completion view appears, one burst of colourful, oval confetti starts at the top of the screen and drifts down over it for a few seconds. It doesn't repeat, and it doesn't block taps.
 - Starting again and reaching the end once more gives a new burst.
 - With the system setting to remove animations, there is no confetti, and the completion view appears without the cross-fade.
+
+**FR-SES-11 · Background and locked screen**
+- While the session screen is open, the session keeps running when the user switches to another app, goes to the home screen or locks the screen. The timer keeps measuring, the sound keeps playing, and the end of the session (gong, vibration, completion view) comes on time, also with "None".
+- The app runs a media playback service for this while the session screen is open, and keeps the device's processor awake while the session runs or is paused, so it can't fall asleep and stop the timer (NFR-PWR-04).
+- Coming back to the app shows the session as it is now: still running, paused, or in the completion view.
+- Swiping the app away from the recent apps doesn't stop a running session: it keeps going, with its notification. A paused session ends (FR-SES-08).
+
+**FR-SES-12 · Session notification and media controls**
+- While the session screen is open, a notification shows the session: the title "Meditation", the duration and the sound, e.g. "15 minutes · Rain" ("15 minutes" with "None"), and a progress bar of the elapsed time over the duration.
+- It has two buttons: Play or Pause, which pauses and resumes the session as the play/pause button does (FR-SES-04), and Stop, which leaves the session (FR-SES-08). After the end, Play starts the session again, as the replay button does (FR-SES-09).
+- Android also shows it as a media player on the lock screen and in Quick Settings, with the same buttons. The play/pause button of a headset or a Bluetooth device pauses and resumes the session.
+- Tapping the notification opens the app on the session screen.
+- The notification goes away at the end of the session (FR-SES-07) and when the user leaves the session screen. Swiping it away doesn't affect the session.
+- It's a media notification, so Android shows it also when the user refused notifications for the reminders (FR-STA-03). It's on its own channel, "Meditation session", and uses the launcher icon as its small icon (KL-23).
+
+**FR-SES-13 · Interruptions**
+These apply only when a sound plays. With "None", the session runs on through calls and other apps' audio.
+- When a phone call or another app takes the audio, the session pauses: the timer and the sound together, and the play/pause button shows play.
+- When the audio comes back after a temporary interruption, such as the end of a phone call, the session resumes by itself, but only if the interruption paused it. When another app keeps the audio (for example when the user starts music in another app), the session stays paused.
+- When the user presses play or pause during an interruption, in the app or in the notification, the session no longer resumes by itself.
+- When the audio output goes away (headphones unplugged, Bluetooth device disconnected), the session pauses and stays paused, so the sound never suddenly plays from the phone's speaker.
+- When another app only speaks briefly over the sound, such as a navigation prompt, the session keeps running and Android lowers its volume.
 
 ### 7.4 Water intake (FR-WAT)
 
@@ -469,7 +496,7 @@ Fallback behaviour:
 ### Privacy (NFR-PRIV)
 
 - **NFR-PRIV-01** All data stays on the device. The app has no account, backend, analytics, ads or crash reporting, and sends no data anywhere.
-- **NFR-PRIV-02** The release build requests `VIBRATE`, `POST_NOTIFICATIONS` (stand-up and water reminders; asked at runtime on Android 13 and later) and the permissions Android WorkManager adds for the reminder checks: `RECEIVE_BOOT_COMPLETED` (resume after a restart), `WAKE_LOCK`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SHORT_SERVICE` and `ACCESS_NETWORK_STATE`. It doesn't request `INTERNET`: only the debug and profile builds do, for development tooling.
+- **NFR-PRIV-02** The release build requests `VIBRATE`, `POST_NOTIFICATIONS` (stand-up and water reminders; asked at runtime on Android 13 and later), `WAKE_LOCK`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK` (a meditation session in the background, FR-SES-11), and the other permissions Android WorkManager adds for the reminder checks: `RECEIVE_BOOT_COMPLETED` (resume after a restart), `FOREGROUND_SERVICE_SHORT_SERVICE` and `ACCESS_NETWORK_STATE`. It doesn't request `INTERNET`: only the debug and profile builds do, for development tooling.
 
 ### Offline (NFR-OFF)
 
@@ -478,7 +505,7 @@ Fallback behaviour:
 ### Reliability (NFR-REL)
 
 - **NFR-REL-01** A storage failure never blocks the app. On a read error the app falls back to defaults (section 8) and stays usable. Errors are logged through `LoggingService`.
-- **NFR-REL-02** An audio failure never blocks a session. If a sound can't be loaded or played, the session runs silently. Errors are logged.
+- **NFR-REL-02** An audio failure never blocks a session. If a sound can't be loaded or played, the session runs silently. If the session's notification or the audio focus fails, the session runs without them. Errors are logged.
 - **NFR-REL-03** Water intake is saved right after every + or −, so it survives the app being closed.
 - **NFR-REL-04** A notification or background-task failure never blocks the app. Errors are logged through `LoggingService`, and the app stays usable.
 - **NFR-REL-05** A database failure never blocks the app or a session: a session that can't be recorded ends and closes as usual, and a history that can't be read shows 0 minutes (section 8). Errors are logged through `LoggingService`.
@@ -510,6 +537,7 @@ Fallback behaviour:
 - **NFR-PWR-01** The screen is kept awake only while the session screen is open (FR-SES-06).
 - **NFR-PWR-02** The stand-up check runs only while the alert is on, about once per interval, and never while the battery is low. Each check only reads two settings and, inside the window, shows one notification.
 - **NFR-PWR-03** The water check runs only while the water alert is on, about once per interval (at most every 30 minutes), and never while the battery is low. Each check only reads its window, today's intake and the goal, and shows at most one notification.
+- **NFR-PWR-04** The session's media service, and the wake lock that keeps the processor awake, run only while the session screen is open and the session hasn't ended: they stop at the end of the session (FR-SES-07) and when the user leaves it (FR-SES-08). A paused session keeps them, so it can resume after a phone call (KL-23).
 
 ## 10. Known limitations
 
@@ -521,7 +549,7 @@ These are gaps in the current behaviour. They're listed here so the requirements
 | KL-02 | ~~A session ends without a completion screen or message: the timer silently resets to `00:00`.~~ *Implemented* 2026-12-07: a session ends in a completion view with a burst of confetti and a button to start again (FR-SES-09, FR-SES-10). | FR-SES-07, FR-SES-09 |
 | KL-03 | ~~There's no end sound. On devices without a vibrator or with vibration turned off, only the completion view (FR-SES-09) shows that the session ended, which the user doesn't notice with closed eyes.~~ *Implemented* 2026-12-07: a gong sounds once at the end of every session (FR-SES-07). | FR-SES-07 |
 | KL-04 | ~~The timer counts one-second delays instead of measuring real elapsed time, so it can drift during long sessions.~~ *Implemented* 2026-12-08: the timer measures the elapsed time with a monotonic stopwatch and catches up when an update comes late (FR-SES-02). | FR-SES-02 |
-| KL-05 | Sessions don't handle the app lifecycle: there's no background audio service and no lock-screen or notification controls, and nothing defines what happens while the app is in the background or the screen is locked. | FR-SES-01, FR-SES-05 |
+| KL-05 | ~~Sessions don't handle the app lifecycle: there's no background audio service and no lock-screen or notification controls, and nothing defines what happens while the app is in the background or the screen is locked.~~ *Implemented* 2026-12-08: sessions keep running in the background and with the screen locked, show a media notification with lock-screen and headset controls, and pause on interruptions (FR-SES-11, FR-SES-12, FR-SES-13). | FR-SES-01, FR-SES-05 |
 | KL-06 | Leaving a session, also by tapping a water reminder, asks for no confirmation, and the session can't be resumed (only its time so far is recorded, FR-HIS-01). | FR-SES-08, FR-WAL-06 |
 | KL-07 | Water intake keeps only today's total: there's no history. | FR-WAT-09 |
 | KL-08 | The daily reset uses the device's local date, so changing the clock or time zone can trigger or skip a reset. | FR-WAT-08 |
@@ -537,5 +565,6 @@ These are gaps in the current behaviour. They're listed here so the requirements
 | KL-18 | When notifications are refused, the screen only shows a hint, with no button to open the system settings. When notifications are turned off later in the system settings, the screen still shows "On", and Home still shows the alert badge, while no reminder appears. Scheduling errors are only logged. | FR-STA-03, FR-STA-07, FR-WAL-03, FR-WAL-09, FR-HOME-08 |
 | KL-19 | The reminders use the app's launcher icon as their small notification icon, which Android shows as a plain circle in the status bar and notification. | FR-STA-06, FR-WAL-06 |
 | KL-20 | A water reminder that is already showing isn't withdrawn when the goal is reached afterwards, and logging water doesn't move the next check. The sound can't be chosen in the app, only changed per channel in the phone's settings. | FR-WAL-06, FR-WAL-07, FR-WAL-08 |
-| KL-21 | A session is recorded only when it ends or the user leaves its screen: a session that is running when the app is closed (by Android, by swiping it away or by a crash) isn't recorded. A session that runs past midnight counts entirely on the day it started, and the history follows the device's local clock, so changing the clock or time zone can put sessions on another day. | FR-HIS-01, FR-HIS-03 |
-| KL-22 | The end-of-session gong can't be turned off, changed or set to its own volume. It follows the media volume, so it also sounds when the phone is set to silent, and it doesn't sound when the media volume is down. | FR-SES-07 |
+| KL-21 | A session is recorded only when it ends or the user leaves it (FR-SES-08): a session that is running when Android closes the app or the app crashes isn't recorded. A session that runs past midnight counts entirely on the day it started, and the history follows the device's local clock, so changing the clock or time zone can put sessions on another day. | FR-HIS-01, FR-HIS-03 |
+| KL-22 | The end-of-session gong can't be turned off. | FR-SES-07 |
+| KL-23 | A paused session that is left in the background keeps the media service and the wake lock (NFR-PWR-04) until the user leaves it, which costs battery. The session's notification has no artwork (such as the avatar), and like the reminders (KL-19) it uses the launcher icon as its small icon. Because the app keeps its Flutter engine alive for the media service, reopening the app after leaving it with the back gesture shows the screen it was on instead of starting fresh, as long as Android hasn't closed the app. | FR-SES-11, FR-SES-12, NFR-PWR-04 |

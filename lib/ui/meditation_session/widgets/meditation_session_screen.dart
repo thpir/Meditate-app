@@ -130,10 +130,54 @@ class SessionBody extends StatelessWidget {
           ),
           Positioned.fill(child: ZenConfetti(active: isCompleted)),
           const Align(alignment: Alignment.topLeft, child: ZenBackButton()),
+          const _CloseWhenRequested(),
         ],
       ),
     );
   }
+}
+
+/// Closes the session screen when its view model asks for it (Stop in the
+/// notification, or the app swiped away while paused), as the back arrow
+/// does. The view model doesn't navigate: it only says that it wants to
+/// close. It shows nothing.
+class _CloseWhenRequested extends StatefulWidget {
+  const _CloseWhenRequested();
+
+  @override
+  State<_CloseWhenRequested> createState() => _CloseWhenRequestedState();
+}
+
+class _CloseWhenRequestedState extends State<_CloseWhenRequested> {
+  late final MeditationSessionViewModel _viewModel;
+  var _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _viewModel = context.read<MeditationSessionViewModel>();
+    _viewModel.addListener(_closeIfRequested);
+  }
+
+  @override
+  void dispose() {
+    _viewModel.removeListener(_closeIfRequested);
+    super.dispose();
+  }
+
+  void _closeIfRequested() {
+    if (_closing || !_viewModel.closeRequested || !mounted) {
+      return;
+    }
+    _closing = true;
+    // Only this screen: never a route that was pushed above it.
+    if (ModalRoute.of(context)?.isCurrent ?? false) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// Cross-fades from the session controls to the completion view when the

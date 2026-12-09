@@ -29,7 +29,17 @@ class MeditationSessionViewModel extends ChangeNotifier {
   /// The whole seconds the current run has been playing, as shown.
   var _timePassed = 0;
   var _isCompleted = false;
-  var _disposed = false;
+
+  /// Whether the session was left: its screen closed, or Stop was pressed in
+  /// the notification. Nothing starts after that.
+  var _left = false;
+
+  /// Whether an interruption, such as a phone call, paused the session, so
+  /// it resumes when the interruption ends. The user pressing play or pause
+  /// clears it.
+  var _pausedByInterruption = false;
+  var _closeRequested = false;
+  StreamSubscription<SessionCommand>? _commandSubscription;
 
   /// When the current run started: set when the timer starts from `00:00`,
   /// and kept while the session is paused and resumed.
@@ -46,23 +56,36 @@ class MeditationSessionViewModel extends ChangeNotifier {
   }) : _now = now ?? DateTime.now,
        _stopwatch = (stopwatch ?? Stopwatch.new)() {
     _loggingService.d('constructing MeditationSessionViewModel');
+    _commandSubscription = _session.commands.listen(_onSessionCommand);
     _initSession();
   }
 
   @override
   Future<void> dispose() async {
     _loggingService.d('disposing MeditationSessionViewModel');
-    _disposed = true;
+    await _leaveSession();
+    super.dispose();
+  }
+
+  /// Stops the session for good, records the time that went by and closes
+  /// the repository, so the notification goes away. Runs once: when the
+  /// screen closes, or earlier when Stop is pressed in the notification,
+  /// since the screen can't close while the app is in the background.
+  Future<void> _leaveSession() async {
+    if (_left) {
+      return;
+    }
+    _left = true;
     _isPlaying = false;
     _stopTicker();
     _updateTimePassed();
+    unawaited(_commandSubscription?.cancel());
     // Leaving early records the time that went by. The history is app-wide,
     // so the write finishes after this screen is gone.
     if (_timePassed > 0) {
       unawaited(_recordRun());
     }
     await _session.close();
-    super.dispose();
   }
 
   Avatar get selectedAvatar => _userPreferences.avatar;
@@ -112,7 +135,27 @@ class MeditationSessionViewModel extends ChangeNotifier {
   /// The screen-reader label of the button that starts the session again.
   String get startAgainButtonLabel => 'Start again';
 
+  /// The title of the session's notification and lock-screen player.
+  String get mediaTitle => 'Meditation';
+
+  /// The subtitle of the session's notification: the duration, and the
+  /// sound unless it is "None", such as "15 minutes · Rain".
+  String get mediaSubtitle {
+    final minutes = duration.duration.inMinutes;
+    final durationLabel = '$minutes ${minutes == 1 ? 'minute' : 'minutes'}';
+    final sound = _session.sound;
+    return sound.audioPath == null
+        ? durationLabel
+        : '$durationLabel · ${sound.name}';
+  }
+
+  /// Whether the session asks its screen to close: Stop was pressed in the
+  /// notification, or the app was swiped away while paused. Closing the
+  /// screen records the run, as leaving it does.
+  bool get closeRequested => _closeRequested;
+
   void playButtonPressed() {
+    _pausedByInterruption = false;
     if (_isPlaying) {
       _pauseSession();
     } else {
@@ -123,26 +166,85 @@ class MeditationSessionViewModel extends ChangeNotifier {
   /// Starts a new run with the same duration and sound, from the
   /// completion view.
   void startAgainButtonPressed() {
+    _pausedByInterruption = false;
     _startSession();
   }
 
+  /// Handles what the user or the device asks from outside the screen.
+  void _onSessionCommand(SessionCommand command) {
+    if (_left) {
+      return;
+    }
+    switch (command) {
+      case SessionCommand.play:
+        _pausedByInterruption = false;
+        // Also starts a new run from the completion view.
+        if (!_isPlaying) {
+          _startSession();
+        }
+      case SessionCommand.pause:
+        _pausedByInterruption = false;
+        if (_isPlaying) {
+          _pauseSession();
+        }
+      case SessionCommand.stop:
+        _requestClose();
+      case SessionCommand.appRemoved:
+        // A running session keeps going in the background.
+        if (!_isPlaying) {
+          _requestClose();
+        }
+      case SessionCommand.interruptionBegan:
+        if (_isPlaying) {
+          _pauseSession();
+          _pausedByInterruption = true;
+        }
+      case SessionCommand.interruptionEnded:
+        if (_pausedByInterruption && !_isPlaying && !_isCompleted) {
+          _startSession();
+        }
+        _pausedByInterruption = false;
+      case SessionCommand.outputLost:
+        _pausedByInterruption = false;
+        if (_isPlaying) {
+          _pauseSession();
+        }
+    }
+  }
+
+  void _requestClose() {
+    if (_closeRequested) {
+      return;
+    }
+    _closeRequested = true;
+    notifyListeners();
+    unawaited(_leaveSession());
+  }
+
   Future<void> _initSession() async {
-    await _session.open();
-    // The user may have left the screen while the sound was loading.
-    if (_disposed) {
+    await _session.open(
+      title: mediaTitle,
+      subtitle: mediaSubtitle,
+      duration: duration.duration,
+    );
+    // The user may have left the session while the sound was loading.
+    if (_left) {
       return;
     }
     await _startSession();
   }
 
   Future<void> _startSession() async {
+    if (_left) {
+      return;
+    }
     if (_timePassed == 0) {
       _runStartedAt = _now();
     }
     _isCompleted = false;
     _isPlaying = true;
     _stopwatch.start();
-    _session.play();
+    _session.play(position: _stopwatch.elapsed);
     notifyListeners();
     _scheduleTick();
   }
@@ -216,7 +318,7 @@ class MeditationSessionViewModel extends ChangeNotifier {
     _stopwatch.stop();
     _stopTicker();
     _updateTimePassed();
-    _session.pause();
+    _session.pause(position: _stopwatch.elapsed);
     notifyListeners();
   }
 

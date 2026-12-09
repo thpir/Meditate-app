@@ -8,7 +8,14 @@ class AudioService {
   final _loggingService = LoggingService();
 
   AudioService() {
-    _audioPlayer = AudioPlayer();
+    // The player leaves the audio focus and interruptions to the session
+    // (MeditationSessionRepository through AudioFocusService): pausing only
+    // the sound on a phone call would let the timer run on, and the gong
+    // must not stop the user's own music.
+    _audioPlayer = AudioPlayer(
+      handleInterruptions: false,
+      handleAudioSessionActivation: false,
+    );
   }
 
   /// Loads the bundled asset at [path]. It loops without a break, unless

@@ -8,6 +8,7 @@ import 'package:meditate_app/data/repositories/user_preferences.dart';
 import 'package:meditate_app/data/repositories/water_alert_repository.dart';
 import 'package:meditate_app/data/repositories/water_intake_repository.dart';
 import 'package:meditate_app/data/services/background_task_service.dart';
+import 'package:meditate_app/data/services/media_session_service.dart';
 import 'package:meditate_app/data/services/notification_service.dart';
 import 'package:meditate_app/ui/home/widgets/home_screen.dart';
 import 'package:meditate_app/ui/meditation_history/widgets/meditation_history_screen.dart';
@@ -27,6 +28,8 @@ final _navigatorKey = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await BackgroundTaskService().initialize(callbackDispatcher);
+  // Before runApp: the session's notification and lock-screen controls.
+  await MediaSessionService.initialize();
   final notificationService = NotificationService();
   notificationService.taps.listen(_openNotificationScreen);
   final launchPayload = await notificationService.launchPayload();
