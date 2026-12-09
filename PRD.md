@@ -312,11 +312,13 @@ These apply only when a sound plays. With "None", the session runs on through ca
 
 **FR-WAT-08 · Daily reset**
 - Today's intake belongs to the device's local calendar date.
-- When the stored intake belongs to any other date, it resets to 0 ml. The app checks this at app start, when the Water intake screen opens, when the app returns to the foreground while that screen is open, and before every + or −.
+- When the stored intake belongs to any other date, the intake becomes the total already saved for the current date (FR-WAT-09), or 0 ml when that date has none. On an ordinary new day this starts at 0 ml; when the clock or time zone moves to a day that already has water (for example back to yesterday), that day's total continues. The app checks this at app start, when the Water intake screen opens, when the app returns to the foreground while that screen is open, and before every + or −.
+- A + or − tapped while the switch to the current date is still loading is applied after it, to the current date's total.
 - The selected volume is kept across days.
 
 **FR-WAT-09 · Daily history**
 - Every change to the intake (+, −, and the daily reset) is also saved as that day's total, so earlier days are kept after the reset and shown in the History (FR-HIS-07).
+- Switching to another date never overwrites a saved day, so moving the clock or time zone back and forth loses no water.
 - At app start, the stored intake is saved as its day's total before a reset replaces it, so the last day logged before this history existed is kept as well.
 - Days are kept on the device (section 8) until the app's data is cleared or the app is uninstalled.
 
@@ -425,7 +427,7 @@ The water alert works like the stand-up alert (FR-STA), with its own settings, i
 
 **FR-WAL-08 · Stops once the goal is reached**
 - Each check reads today's intake and the daily goal (FR-PRO-03). When the intake stored for today's local date is at least the goal, the check shows nothing.
-- An intake stored for an earlier day counts as 0 ml (as after the daily reset, FR-WAT-08), so reminders start again the next day without opening the app.
+- An intake stored for another day counts as 0 ml (as after the daily reset, FR-WAT-08), so reminders start again the next day without opening the app. The check only reads the stored intake, not the history: after the clock is set back to a day whose goal was already reached, reminders can show until Water intake is opened (KL-08).
 - If the intake or goal can't be read, the check shows the reminder anyway.
 
 **FR-WAL-09 · Keeps running**
@@ -483,7 +485,7 @@ All data is stored on the device: the settings and today's values with `shared_p
 | `water_goal_ml` | Daily goal in ml | Any value that isn't a listed goal → 2000 ml |
 | `water_volume_ml` | Selected volume in ml | Any value that isn't a listed volume → 200 ml |
 | `water_intake_ml` | Today's total in ml | `0` |
-| `water_intake_date` | Date of that total (`yyyy-MM-dd`) | `""` → treated as another day, so the intake resets to 0 |
+| `water_intake_date` | Date of that total (`yyyy-MM-dd`) | `""` → treated as another day, so the intake becomes today's saved total (0 when none) |
 | `stand_up_interval_minutes` | Stand-up interval in minutes | Any value that isn't a listed interval → 15 minutes |
 | `stand_up_start_time` | Start of the stand-up window (`HH:mm`) | `""` or not a valid time → 08:00 |
 | `stand_up_end_time` | End of the stand-up window (`HH:mm`) | `""` or not a valid time → 17:00 |
@@ -580,7 +582,7 @@ These are gaps in the current behaviour. They're listed here so the requirements
 | KL-05 | ~~Sessions don't handle the app lifecycle: there's no background audio service and no lock-screen or notification controls, and nothing defines what happens while the app is in the background or the screen is locked.~~ *Implemented* 2026-12-08: sessions keep running in the background and with the screen locked, show a media notification with lock-screen and headset controls, and pause on interruptions (FR-SES-11, FR-SES-12, FR-SES-13). | FR-SES-01, FR-SES-05 |
 | KL-06 | ~~Leaving a session, also by tapping a water reminder, asks for no confirmation, and the session can't be resumed (only its time so far is recorded, FR-HIS-01).~~ *Implemented* 2026-12-09: leaving with the back arrow, the back gesture or a tapped water reminder asks for confirmation first (FR-SES-14). A session that is left still can't be resumed, by choice. Stop in the notification and swiping a paused session away still leave without asking. | FR-SES-08, FR-SES-14, FR-WAL-06 |
 | KL-07 | ~~Water intake keeps only today's total: there's no history.~~ *Implemented* 2026-12-09: every day's total is saved and shown per week in the History, under Hydration (FR-WAT-09, FR-HIS-07). Days before this version aren't known, except the last day logged before updating. | FR-WAT-09, FR-HIS-07 |
-| KL-08 | The daily reset uses the device's local date, so changing the clock or time zone can trigger or skip a reset, and put water on another day in the History. | FR-WAT-08 |
+| KL-08 | ~~The daily reset uses the device's local date, so changing the clock or time zone can trigger or skip a reset, and put water on another day in the History.~~ *Implemented* 2026-12-09: changing the date no longer loses water. The intake continues the total already saved for the new date, and saved days are never overwritten (FR-WAT-08, FR-WAT-09). Still, by choice: "today" is the date the device shows, as for sessions (FR-HIS-03), so water added while the clock is wrong goes on that wrong day. A water reminder can show for a day whose goal was already reached after the clock is set back, until Water intake is opened (FR-WAL-08). | FR-WAT-08, FR-WAT-09, FR-WAL-08 |
 | KL-09 | One invalid stored preference resets all user preferences, including the name, to defaults for that launch. Storage errors are only logged, and the user isn't told. | Section 8, NFR-REL-01 |
 | KL-10 | No onboarding asks for a name, so with an empty name Home reads "Welcome ". | FR-APP-02, FR-HOME-01 |
 | KL-11 | Durations are fixed (5–60 minutes in 5-minute steps): there's no custom duration and no interval bells. | FR-HOME-02 |

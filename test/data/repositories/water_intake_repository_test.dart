@@ -1,10 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meditate_app/data/repositories/water_intake_repository.dart';
+import 'package:meditate_app/data/services/database_service.dart';
 import 'package:meditate_app/data/services/shared_prefs_service.dart';
 import 'package:meditate_app/domain/models/water_volume.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/fake_database_service.dart';
+
+/// Holds back reading the water days while [gate] is set, as a slow database.
+class GatedDatabaseService extends FakeDatabaseService {
+  Completer<void>? gate;
+
+  @override
+  Future<List<WaterIntakeDayRow>> waterIntakeDaysBetween(
+    String from,
+    String to,
+  ) async {
+    await gate?.future;
+    return super.waterIntakeDaysBetween(from, to);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -110,6 +127,95 @@ void main() {
     await repository.add(); // first glass of the 24th
 
     expect(repository.intakeMl, 200);
+  });
+
+  group('clock and time-zone changes', () {
+    test(
+      'continues the saved total when loaded on a day that has one',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          SharedPrefsService.WATER_INTAKE_KEY: 1500,
+          SharedPrefsService.WATER_INTAKE_DATE_KEY: '2026-11-24',
+        });
+        database.waterDays['2026-11-23'] = 800;
+
+        final repository = await createRepository();
+
+        expect(repository.intakeMl, 800);
+        expect(database.waterDays, {'2026-11-23': 800, '2026-11-24': 1500});
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getInt(SharedPrefsService.WATER_INTAKE_KEY), 800);
+      },
+    );
+
+    test('going back a day continues that day without touching the later '
+        'one', () async {
+      database.waterDays['2026-11-22'] = 900;
+      final repository = await createRepository();
+      await repository.add();
+      await repository.add(); // 400 on the 23rd
+
+      now = DateTime(2026, 11, 22, 21);
+      await repository.refreshDay();
+
+      expect(repository.intakeMl, 900);
+      expect(database.waterDays, {'2026-11-22': 900, '2026-11-23': 400});
+    });
+
+    test('going back and forward again keeps both days', () async {
+      final repository = await createRepository();
+      await repository.add(); // 200 on the 23rd
+
+      now = DateTime(2026, 11, 22, 21);
+      await repository.add(); // 200 on the 22nd
+
+      now = DateTime(2026, 11, 23, 9, 45);
+      await repository.add(); // 400 on the 23rd
+
+      expect(repository.intakeMl, 400);
+      expect(database.waterDays, {'2026-11-22': 200, '2026-11-23': 400});
+    });
+
+    test('a jump to a day without water starts at 0', () async {
+      final repository = await createRepository();
+      await repository.add();
+
+      now = DateTime(2026, 11, 25, 3);
+      await repository.refreshDay();
+
+      expect(repository.intakeMl, 0);
+      expect(database.waterDays['2026-11-23'], 200);
+    });
+
+    test('starts at 0 when the saved total can\'t be read', () async {
+      final repository = await createRepository();
+      await repository.add();
+
+      database.failing = true;
+      now = DateTime(2026, 11, 22, 21);
+      await repository.refreshDay();
+
+      expect(repository.intakeMl, 0);
+    });
+
+    test('a + during a day switch is added after the switch', () async {
+      final gated = database = GatedDatabaseService();
+      database.waterDays['2026-11-24'] = 600;
+      final repository = await createRepository();
+
+      // The switch's read of the saved total is still running when + is
+      // tapped.
+      final gate = gated.gate = Completer<void>();
+      now = DateTime(2026, 11, 24, 8);
+      final refresh = repository.refreshDay();
+      final add = repository.add();
+      await pumpEventQueue();
+      gate.complete();
+      await Future.wait([refresh, add]);
+
+      expect(repository.intakeMl, 800);
+      expect(database.waterDays['2026-11-24'], 800);
+    });
   });
 
   test('refreshDay keeps the intake on the same day', () async {

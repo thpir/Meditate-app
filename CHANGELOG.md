@@ -11,6 +11,7 @@ the maintainer renames **Next release** to its version and date
 
 ## Next release
 
+- Fixed water going missing when the phone's clock or time zone changes: switching to another date now continues the water already saved for that day instead of overwriting it with 0.
 - Added a water history: every day's intake is now kept, and the Meditation history became a History screen with a dropdown to switch between Meditation and Hydration, its title following the choice.
 - Added a confirmation before leaving a meditation session with the back arrow, the back gesture or a tapped water reminder, so a session is never ended by accident; leaving from the completion view, or with Stop in the notification, still doesn't ask.
 - Made meditation sessions keep running, on time, in the background and with the screen locked, with a media notification and lock-screen player (play/pause, stop and progress), headset buttons, and a pause when a phone call or unplugged headphones interrupt the sound, resuming by itself after a call.

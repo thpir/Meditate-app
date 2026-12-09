@@ -11,9 +11,10 @@ import 'package:meditate_app/domain/models/water_volume.dart';
 /// day.
 ///
 /// Today's intake is stored in shared preferences together with the date it
-/// belongs to (the background isolate reads it there), and it is reset to 0
-/// as soon as that date is no longer today. Every change is also saved as
-/// that day's total in the database, which keeps the history.
+/// belongs to (the background isolate reads it there). As soon as that date
+/// is no longer today, the intake switches to the total saved for today (0 for
+/// a new day). Every change is also saved as that day's total in the
+/// database, which keeps the history.
 class WaterIntakeRepository extends ChangeNotifier {
   final SharedPrefsService _prefsService;
   final DatabaseService _databaseService;
@@ -25,6 +26,9 @@ class WaterIntakeRepository extends ChangeNotifier {
   WaterVolume _selectedVolume = WaterVolume.defaultVolume;
   var _loaded = false;
   late final Future<void> _ready;
+
+  /// The day switch in progress, if any (see [refreshDay]).
+  Future<void>? _refreshing;
 
   /// [prefsService], [databaseService] and [now] can be injected for testing.
   WaterIntakeRepository({
@@ -102,22 +106,56 @@ class WaterIntakeRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Resets the intake to 0 when the stored intake belongs to another day.
-  Future<void> refreshDay() async {
+  /// When the stored intake belongs to another day, switches to today: the
+  /// intake becomes the total already saved for today, or 0 when today has
+  /// none. Saved days are never overwritten, so moving the clock or the time
+  /// zone back and forth loses no water.
+  ///
+  /// Calls that come in while a switch is running wait for that switch, so a
+  /// late switch can't undo a + or −.
+  Future<void> refreshDay() {
     if (!_loaded) {
-      return;
+      return Future.value();
     }
-    final today = dateKey(_now());
+    return _refreshing ??= _switchDay().whenComplete(() => _refreshing = null);
+  }
+
+  Future<void> _switchDay() async {
+    final now = _now();
+    final today = dateKey(now);
     if (_intakeDate == today) {
       return;
     }
     _loggingService.i(
-      'Water intake date $_intakeDate is not today ($today), resetting intake',
+      'Water intake date $_intakeDate is not today ($today), '
+      'switching to today\'s saved intake',
     );
+    // Date and ml change together, so the History never shows the old day's
+    // ml on today while the saved total loads.
+    final savedMl = await _savedIntake(today, now);
     _intakeDate = today;
-    _intakeMl = 0;
+    _intakeMl = savedMl;
     notifyListeners();
     await _persistIntake();
+  }
+
+  /// The total saved for [day] (the date key of [date]), or 0 when it has
+  /// none or the history can't be read.
+  Future<int> _savedIntake(String day, DateTime date) async {
+    try {
+      final rows = await _databaseService.waterIntakeDaysBetween(
+        day,
+        dateKey(_addDays(date, 1)),
+      );
+      for (final row in rows) {
+        if (row.date == day) {
+          return row.intakeMl;
+        }
+      }
+    } catch (e) {
+      _loggingService.e('Error reading the saved intake of $day: $e');
+    }
+    return 0;
   }
 
   /// Adds the [selectedVolume] to today's intake.
