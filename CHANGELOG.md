@@ -11,6 +11,7 @@ the maintainer renames **Next release** to its version and date
 
 ## Next release
 
+- Added a water history: every day's intake is now kept, and the Meditation history became a History screen with a dropdown to switch between Meditation and Hydration, its title following the choice.
 - Added a confirmation before leaving a meditation session with the back arrow, the back gesture or a tapped water reminder, so a session is never ended by accident; leaving from the completion view, or with Stop in the notification, still doesn't ask.
 - Made meditation sessions keep running, on time, in the background and with the screen locked, with a media notification and lock-screen player (play/pause, stop and progress), headset buttons, and a pause when a phone call or unplugged headphones interrupt the sound, resuming by itself after a call.
 - Made the meditation timer measure the real elapsed time instead of counting one-second delays, so it no longer drifts during long sessions and no longer counts twice after a quick pause and play.

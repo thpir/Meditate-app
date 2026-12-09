@@ -8,6 +8,10 @@ import 'package:sqflite/sqflite.dart';
 typedef MeditationSessionRow =
     ({DateTime startedAt, Duration duration, Duration plannedDuration});
 
+/// The water intake of one day, as stored in the database: the date as
+/// `yyyy-MM-dd` and the total in ml.
+typedef WaterIntakeDayRow = ({String date, int intakeMl});
+
 /// Wraps `sqflite`: the app's SQLite database, `meditate.db`.
 ///
 /// Holds the schema and the table and column names. Every call logs its
@@ -15,7 +19,9 @@ typedef MeditationSessionRow =
 /// opened on first use.
 class DatabaseService {
   static const DATABASE_NAME = 'meditate.db';
-  static const DATABASE_VERSION = 1;
+
+  /// 1: `meditation_sessions`. 2: adds `water_intake_days`.
+  static const DATABASE_VERSION = 2;
 
   static const MEDITATION_SESSIONS_TABLE = 'meditation_sessions';
   static const ID_COLUMN = 'id';
@@ -30,6 +36,16 @@ class DatabaseService {
 
   /// The duration the user chose for the session, in seconds.
   static const PLANNED_SECONDS_COLUMN = 'planned_seconds';
+
+  static const WATER_INTAKE_DAYS_TABLE = 'water_intake_days';
+
+  /// The local date, as `yyyy-MM-dd` (the format of
+  /// `WaterIntakeRepository.dateKey`): one row per day. Strings in this
+  /// format sort in date order, so a date range is a string comparison.
+  static const DATE_COLUMN = 'date';
+
+  /// The water drunk on that day, in ml.
+  static const INTAKE_ML_COLUMN = 'intake_ml';
 
   final _loggingService = LoggingService();
   Future<Database>? _database;
@@ -50,9 +66,24 @@ class DatabaseService {
           '$DURATION_SECONDS_COLUMN INTEGER NOT NULL, '
           '$PLANNED_SECONDS_COLUMN INTEGER NOT NULL)',
         );
+        await _createWaterIntakeDays(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        _loggingService.i(
+          'Upgrading the database from version $oldVersion to $newVersion',
+        );
+        if (oldVersion < 2) {
+          await _createWaterIntakeDays(db);
+        }
       },
     );
   }
+
+  static Future<void> _createWaterIntakeDays(Database db) => db.execute(
+    'CREATE TABLE $WATER_INTAKE_DAYS_TABLE ('
+    '$DATE_COLUMN TEXT PRIMARY KEY, '
+    '$INTAKE_ML_COLUMN INTEGER NOT NULL)',
+  );
 
   /// Stores one meditation session.
   Future<void> insertMeditationSession({
@@ -121,6 +152,70 @@ class DatabaseService {
       return first == null ? null : DateTime.parse(first);
     } catch (e) {
       _loggingService.e('Error reading the first meditation session: $e');
+      rethrow;
+    }
+  }
+
+  /// Stores [intakeMl] as the water intake of [date] (`yyyy-MM-dd`),
+  /// replacing what that day had.
+  Future<void> saveWaterIntakeDay({
+    required String date,
+    required int intakeMl,
+  }) async {
+    try {
+      _loggingService.d('Saving the water intake of $date: $intakeMl ml');
+      final db = await _db;
+      await db.insert(WATER_INTAKE_DAYS_TABLE, {
+        DATE_COLUMN: date,
+        INTAKE_ML_COLUMN: intakeMl,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    } catch (e) {
+      _loggingService.e('Error saving the water intake of $date: $e');
+      rethrow;
+    }
+  }
+
+  /// The stored days from [from] (included) until [to] (excluded), both
+  /// `yyyy-MM-dd`, oldest first.
+  Future<List<WaterIntakeDayRow>> waterIntakeDaysBetween(
+    String from,
+    String to,
+  ) async {
+    try {
+      _loggingService.i('Reading the water intake from $from to $to');
+      final db = await _db;
+      final rows = await db.query(
+        WATER_INTAKE_DAYS_TABLE,
+        where: '$DATE_COLUMN >= ? AND $DATE_COLUMN < ?',
+        whereArgs: [from, to],
+        orderBy: DATE_COLUMN,
+      );
+      return [
+        for (final row in rows)
+          (
+            date: row[DATE_COLUMN]! as String,
+            intakeMl: row[INTAKE_ML_COLUMN]! as int,
+          ),
+      ];
+    } catch (e) {
+      _loggingService.e('Error reading the water intake: $e');
+      rethrow;
+    }
+  }
+
+  /// The oldest stored day with water (`yyyy-MM-dd`), or null when there is
+  /// none.
+  Future<String?> firstWaterIntakeDay() async {
+    try {
+      _loggingService.i('Reading the first day with water');
+      final db = await _db;
+      final rows = await db.rawQuery(
+        'SELECT MIN($DATE_COLUMN) AS first '
+        'FROM $WATER_INTAKE_DAYS_TABLE WHERE $INTAKE_ML_COLUMN > 0',
+      );
+      return rows.isEmpty ? null : rows.first['first'] as String?;
+    } catch (e) {
+      _loggingService.e('Error reading the first day with water: $e');
       rethrow;
     }
   }

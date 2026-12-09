@@ -10,8 +10,8 @@ import 'package:meditate_app/data/repositories/water_intake_repository.dart';
 import 'package:meditate_app/data/services/background_task_service.dart';
 import 'package:meditate_app/data/services/media_session_service.dart';
 import 'package:meditate_app/data/services/notification_service.dart';
+import 'package:meditate_app/ui/history/widgets/history_screen.dart';
 import 'package:meditate_app/ui/home/widgets/home_screen.dart';
-import 'package:meditate_app/ui/meditation_history/widgets/meditation_history_screen.dart';
 import 'package:meditate_app/ui/meditation_session/widgets/meditation_session_screen.dart';
 import 'package:meditate_app/ui/pick_avatar/widgets/pick_avatar_screen.dart';
 import 'package:meditate_app/ui/stand_up_alert/widgets/stand_up_alert_screen.dart';
@@ -114,8 +114,7 @@ class MainApp extends StatelessWidget {
           WaterIntakeScreen.routeName: (context) => const WaterIntakeScreen(),
           StandUpAlertScreen.routeName: (context) => const StandUpAlertScreen(),
           WaterAlertScreen.routeName: (context) => const WaterAlertScreen(),
-          MeditationHistoryScreen.routeName:
-              (context) => const MeditationHistoryScreen(),
+          HistoryScreen.routeName: (context) => const HistoryScreen(),
         },
       ),
     );

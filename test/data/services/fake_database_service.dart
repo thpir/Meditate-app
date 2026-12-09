@@ -1,9 +1,13 @@
 import 'package:meditate_app/data/services/database_service.dart';
 
-/// Keeps the meditation sessions in memory instead of in SQLite.
+/// Keeps the meditation sessions and water intake days in memory instead of
+/// in SQLite.
 class FakeDatabaseService implements DatabaseService {
   /// The stored sessions, in the order they were inserted.
   final sessions = <MeditationSessionRow>[];
+
+  /// The stored water intake per day (`yyyy-MM-dd` → ml).
+  final waterDays = <String, int>{};
 
   /// When true, every call throws, as when the database can't be opened.
   var failing = false;
@@ -54,5 +58,38 @@ class FakeDatabaseService implements DatabaseService {
     return sessions
         .map((session) => session.startedAt)
         .reduce((a, b) => a.isBefore(b) ? a : b);
+  }
+
+  @override
+  Future<void> saveWaterIntakeDay({
+    required String date,
+    required int intakeMl,
+  }) async {
+    _throwIfFailing();
+    waterDays[date] = intakeMl;
+  }
+
+  @override
+  Future<List<WaterIntakeDayRow>> waterIntakeDaysBetween(
+    String from,
+    String to,
+  ) async {
+    _throwIfFailing();
+    final dates =
+        waterDays.keys
+            .where((d) => d.compareTo(from) >= 0 && d.compareTo(to) < 0)
+            .toList()
+          ..sort();
+    return [for (final d in dates) (date: d, intakeMl: waterDays[d]!)];
+  }
+
+  @override
+  Future<String?> firstWaterIntakeDay() async {
+    _throwIfFailing();
+    final dates = [
+      for (final entry in waterDays.entries)
+        if (entry.value > 0) entry.key,
+    ]..sort();
+    return dates.isEmpty ? null : dates.first;
   }
 }

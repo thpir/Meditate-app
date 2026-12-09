@@ -137,7 +137,7 @@ The ring widths of circles and pills are part of the component, not spacing: see
 | `ZenProgressRing` | At most 300 |
 | `ZenConfetti` particles | Soft ovals from 10 × 7 to 18 × 12 (`ZenConfetti.minimumParticleSize`, `maximumParticleSize`) |
 | Start again button in the session's completion view | A `ZenRoundButton` of 80, the size of a − / + pair |
-| `ZenBarChart` | Fills its parent; 240 high (`ZenBarChart.defaultHeight`) when the height is unbounded. A bar is 60% of its slot, at most 40 wide, and at least a quarter of its width high. On the Meditation history screen it is at least 240 high in portrait. |
+| `ZenBarChart` | Fills its parent; 240 high (`ZenBarChart.defaultHeight`) when the height is unbounded. A bar is 60% of its slot, at most 40 wide, and at least a quarter of its width high. On the History screen it is at least 240 high in portrait. |
 | `ZenConfirmDialog` | At least 280 and at most `ZenSizes.maxContentWidth` (400) wide |
 | Avatar in the Pick an avatar grid | 40% of the screen width, at most 160. Its selected badge is a quarter of that. |
 | Icons in app bars and pills | 24 (the default) |
@@ -192,6 +192,7 @@ Use Material icons from `material_ui`, in ink (or `onInk` on ink). Prefer the `_
 | Selected | `Icons.check` |
 | Dropdown | `Icons.keyboard_arrow_down_rounded` |
 | Previous, next (week) | `Icons.chevron_left_rounded`, `Icons.chevron_right_rounded` |
+| History (which habit it shows) | `Icons.bar_chart_rounded` |
 
 Add a row when you give a new concept an icon.
 
@@ -319,7 +320,7 @@ A compact pill that can be selected. [`zen_chip.dart`](packages/zen_ui/lib/src/c
 ### `ZenDropdown<T>`
 
 A pill dropdown with a leading icon; the list opens on `menuSurface` with a 1 px canvas border and `ZenRadii.menu`. [`zen_dropdown.dart`](packages/zen_ui/lib/src/components/zen_dropdown.dart)
-- **Use for:** one choice out of a longer list (duration, sound, water goal).
+- **Use for:** one choice out of a longer list (duration, sound, water goal). Also for the habit on the History screen, which has only two options today: chosen by the developer, because the list grows with every habit the app adds.
 - **Parameters:** `entries` (`DropdownMenuEntry<T>`s), `leadingIcon`, `initialSelection`, `onSelected` (`ValueChanged<T?>`), `expand`, `enabled`.
 - **Layout:** 80% of the screen (100 to 300) by default. With `expand: true` it fills its parent: put it in a `ConstrainedBox(maxWidth: ZenSizes.maxContentWidth)` to line up with a `ZenTextField`.
 - **Accessibility:** reads its selected value only (see [Known deviations](#known-deviations)).
@@ -371,7 +372,7 @@ A bar chart whose bars are ringed pills standing on the baseline, with round axi
 - **States:** the highlighted bar is in the selected look (ink), such as today. Highlight only a bar that has a value: an empty bar has nothing to show it on.
 - **Text size:** every text is `caption`. When a label doesn't fit its slot, all labels shrink to the size the widest one needs, so they keep one size; the value labels do the same.
 - **Motion:** the bars rise from the baseline when they first appear and move to a new height in `ZenMotion.valueChange` with `ZenMotion.rise`; with animations turned off, they jump.
-- **Layout:** it fills its parent, so give it a height: `Expanded` in a `Column`, or a `SizedBox`. See the Meditation history screen in [Screen layout](#screen-layout).
+- **Layout:** it fills its parent, so give it a height: `Expanded` in a `Column`, or a `SizedBox`. See the History screen in [Screen layout](#screen-layout).
 - **Accessibility:** each bar, with its texts, is one screen-reader item read as its `semanticLabel`: say the label and the value in words, and what the highlight means ("Thursday 3 December, today: 12 minutes"). The axis isn't read.
 
 ### `ZenConfetti`
@@ -493,7 +494,7 @@ Scaffold(
 - **The main element** takes the largest square that fits: `Flexible` › `AspectRatio(aspectRatio: 1)` › `LayoutBuilder` › `size: min(constraints.maxWidth, constraints.maxHeight)`. Put its label `ZenSpacing.sectionGap` below it.
 - **Controls** go in a `Column` of at most `ZenSizes.maxContentWidth` (`ConstrainedBox`), with `crossAxisAlignment: CrossAxisAlignment.stretch`. A section is a `heading` label, `ZenSpacing.s8`, then its control; sections are `ZenSpacing.sectionGap` apart.
 - Content that might not fit (landscape controls, settings, grids) scrolls with a `SingleChildScrollView`.
-- **A chart screen** (Meditation history) has no square main element. In portrait, the week switcher (‹ and › `ZenIconButton`s around the week in `heading`) sits on top, the `ZenBarChart` fills the height that is left, and the total sits `ZenSpacing.sectionGap` below it in `display`. The chart is at least `ZenBarChart.defaultHeight` high: when large text leaves less, the screen scrolls instead (`LayoutBuilder` › `SingleChildScrollView` › `ConstrainedBox(minHeight: constraints.maxHeight)` › `IntrinsicHeight` › `Column`, with the chart in `Expanded` › `SizedBox(height: ZenBarChart.defaultHeight)`). In landscape, the chart keeps the full height on the left, and the switcher and the total sit on the right, in a `SingleChildScrollView`.
+- **A chart screen** (History) has no square main element. In portrait, the habit `ZenDropdown` (default width, `Icons.bar_chart_rounded`) sits on top, with the week switcher (‹ and › `ZenIconButton`s around the week in `heading`) `ZenSpacing.sectionGap` below it; the app bar's title follows the chosen habit ("Hydration history"). Below them the `ZenBarChart` fills the height that is left, and the total sits `ZenSpacing.sectionGap` below it in `display`. The chart is at least `ZenBarChart.defaultHeight` high: when large text leaves less, the screen scrolls instead (`LayoutBuilder` › `SingleChildScrollView` › `ConstrainedBox(minHeight: constraints.maxHeight)` › `IntrinsicHeight` › `Column`, with the chart in `Expanded` › `SizedBox(height: ZenBarChart.defaultHeight)`). In landscape, the chart keeps the full height on the left, and the dropdown, the switcher and the total sit on the right, `ZenSpacing.sectionGap` apart, in a `SingleChildScrollView`.
 - **A completion view** (the end of a meditation session) replaces a screen's controls in place, without a dialog or a new route.
   - **Content.** "Well done, {name}" in `display`, `ZenSpacing.s8`, the summary in `body` ("You meditated for 15 minutes"), `ZenSpacing.sectionGap`, then a `ZenRoundButton` of 80 (`Icons.replay_rounded`, "Start again"). The title and the summary are one `Semantics(liveRegion: true)`.
   - **Motion.** The controls cross-fade into it with an `AnimatedSwitcher` in `ZenMotion.viewChange` with `ZenMotion.rise` (no fade with animations turned off), and `ZenConfetti` bursts over the screen at the same moment.

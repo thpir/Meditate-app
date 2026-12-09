@@ -1,19 +1,26 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meditate_app/data/repositories/meditation_history_repository.dart';
-import 'package:meditate_app/ui/meditation_history/widgets/meditation_history_screen.dart';
+import 'package:meditate_app/data/repositories/water_intake_repository.dart';
+import 'package:meditate_app/domain/models/history_category.dart';
+import 'package:meditate_app/ui/history/widgets/history_screen.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zen_ui/zen_ui.dart';
 
 import '../../data/services/fake_database_service.dart';
 
 void main() {
   late MeditationHistoryRepository history;
+  late WaterIntakeRepository water;
 
   setUp(() async {
-    history = MeditationHistoryRepository(
-      databaseService: FakeDatabaseService(),
-    );
+    SharedPreferences.setMockInitialValues({});
+    final database = FakeDatabaseService();
+    history = MeditationHistoryRepository(databaseService: database);
+    water = WaterIntakeRepository(databaseService: database);
+    await water.ready;
+    await water.add(); // 200 ml today
     final now = DateTime.now();
     await history.recordSession(
       startedAt: DateTime(now.year, now.month, now.day, 0, 1),
@@ -31,8 +38,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: history,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: history),
+          ChangeNotifierProvider.value(value: water),
+        ],
         child: MaterialApp(
           theme: ZenTheme.materialTheme(),
           builder:
@@ -42,7 +52,7 @@ void main() {
                 ).copyWith(textScaler: TextScaler.linear(textScale)),
                 child: child!,
               ),
-          home: const MeditationHistoryScreen(),
+          home: const HistoryScreen(),
         ),
       ),
     );
@@ -59,6 +69,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.byType(ZenBarChart), findsOneWidget);
+        expect(find.byType(ZenDropdown<HistoryCategory>), findsOneWidget);
         expect(find.text('12 minutes in total'), findsOneWidget);
         if (name == 'portrait') {
           expect(
@@ -96,5 +107,35 @@ void main() {
       find.widgetWithIcon(ZenIconButton, Icons.chevron_left_rounded),
     );
     expect(previous.onPressed, isNull);
+  });
+
+  testWidgets('choosing Hydration changes the title and the chart', (
+    tester,
+  ) async {
+    await pumpScreen(tester, size: const Size(360, 640));
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Meditation history'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byType(ZenDropdown<HistoryCategory>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hydration').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Hydration history'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('0.20 L in total'), findsOneWidget);
+    final chart = tester.widget<ZenBarChart>(find.byType(ZenBarChart));
+    expect(chart.axisLabel, 'ml');
+    expect(chart.highlightedIndex, DateTime.now().weekday - DateTime.monday);
   });
 }

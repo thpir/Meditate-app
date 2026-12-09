@@ -4,20 +4,27 @@ import 'package:meditate_app/data/services/shared_prefs_service.dart';
 import 'package:meditate_app/domain/models/water_volume.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/fake_database_service.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late DateTime now;
+  late FakeDatabaseService database;
 
   Future<WaterIntakeRepository> createRepository() async {
-    final repository = WaterIntakeRepository(now: () => now);
+    final repository = WaterIntakeRepository(
+      databaseService: database,
+      now: () => now,
+    );
     await repository.ready;
     return repository;
   }
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    now = DateTime(2026, 11, 23, 9, 30);
+    database = FakeDatabaseService();
+    now = DateTime(2026, 11, 23, 9, 30); // A Monday
   });
 
   test('starts empty with the default volume of 200 ml', () async {
@@ -113,6 +120,77 @@ void main() {
     await repository.refreshDay();
 
     expect(repository.intakeMl, 200);
+  });
+
+  group('history', () {
+    /// Monday 23 November 2026.
+    final weekStart = DateTime(2026, 11, 23);
+
+    test('saves every change as the day\'s total', () async {
+      final repository = await createRepository();
+      await repository.add();
+      await repository.add();
+      await repository.subtract();
+
+      expect(database.waterDays['2026-11-23'], 200);
+
+      now = DateTime(2026, 11, 24, 8);
+      await repository.add();
+
+      expect(database.waterDays, {'2026-11-23': 200, '2026-11-24': 200});
+    });
+
+    test('saves the stored day at start, before resetting it', () async {
+      // An intake stored before the history existed.
+      SharedPreferences.setMockInitialValues({
+        SharedPrefsService.WATER_INTAKE_KEY: 1500,
+        SharedPrefsService.WATER_INTAKE_DATE_KEY: '2026-11-22',
+      });
+
+      final repository = await createRepository();
+
+      expect(repository.intakeMl, 0);
+      expect(database.waterDays['2026-11-22'], 1500);
+      expect(database.waterDays['2026-11-23'], 0);
+    });
+
+    test('gives the ml per day of a week', () async {
+      database.waterDays.addAll({
+        '2026-11-22': 900, // The Sunday before
+        '2026-11-24': 1200,
+        '2026-11-29': 400, // Sunday
+        '2026-11-30': 700, // The Monday after
+      });
+      final repository = await createRepository();
+      await repository.add();
+
+      expect(await repository.dailyTotals(weekStart), [
+        200,
+        1200,
+        0,
+        0,
+        0,
+        0,
+        400,
+      ]);
+    });
+
+    test('shows the current intake also when saving it failed', () async {
+      final repository = await createRepository();
+      database.failing = true;
+      await repository.add();
+
+      expect(await repository.dailyTotals(weekStart), [200, 0, 0, 0, 0, 0, 0]);
+      expect(await repository.firstDay(), DateTime(2026, 11, 23));
+    });
+
+    test('the first day is the oldest day with water', () async {
+      final repository = await createRepository();
+      expect(await repository.firstDay(), isNull);
+
+      database.waterDays.addAll({'2026-11-10': 0, '2026-11-12': 300});
+      expect(await repository.firstDay(), DateTime(2026, 11, 12));
+    });
   });
 
   test('dateKey formats as yyyy-MM-dd', () {

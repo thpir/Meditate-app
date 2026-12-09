@@ -1,35 +1,51 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:meditate_app/data/repositories/meditation_history_repository.dart';
-import 'package:meditate_app/ui/meditation_history/view_model/meditation_history_view_model.dart';
+import 'package:meditate_app/data/repositories/water_intake_repository.dart';
+import 'package:meditate_app/domain/models/history_category.dart';
+import 'package:meditate_app/ui/history/view_model/history_view_model.dart';
 import 'package:provider/provider.dart';
 import 'package:zen_ui/zen_ui.dart';
 
-class MeditationHistoryScreen extends StatelessWidget {
-  static const routeName = '/meditation-history';
-  const MeditationHistoryScreen({super.key});
+class HistoryScreen extends StatelessWidget {
+  static const routeName = '/history';
+  const HistoryScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final history = Provider.of<MeditationHistoryRepository>(
+    final meditation = Provider.of<MeditationHistoryRepository>(
       context,
       listen: false,
     );
+    final water = Provider.of<WaterIntakeRepository>(context, listen: false);
     return ChangeNotifierProvider(
-      create: (_) => MeditationHistoryViewModel(history),
-      child: const Scaffold(
-        appBar: ZenAppBar(title: 'Meditation history'),
-        body: MeditationHistoryBody(),
-      ),
+      create: (_) => HistoryViewModel(meditation, water),
+      child: const Scaffold(appBar: HistoryAppBar(), body: HistoryBody()),
     );
   }
 }
 
-class MeditationHistoryBody extends StatelessWidget {
-  const MeditationHistoryBody({super.key});
+/// The app bar, titled after the chosen habit: "Meditation history" or
+/// "Hydration history".
+class HistoryAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const HistoryAppBar({super.key});
+
+  @override
+  Size get preferredSize => const ZenAppBar().preferredSize;
 
   @override
   Widget build(BuildContext context) {
-    if (!context.select<MeditationHistoryViewModel, bool>((vm) => vm.loaded)) {
+    return ZenAppBar(
+      title: context.select<HistoryViewModel, String>((vm) => vm.title),
+    );
+  }
+}
+
+class HistoryBody extends StatelessWidget {
+  const HistoryBody({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.select<HistoryViewModel, bool>((vm) => vm.loaded)) {
       return const Center(child: ZenSpinner());
     }
     return SafeArea(
@@ -52,18 +68,20 @@ class MeditationHistoryBody extends StatelessWidget {
                         child: const IntrinsicHeight(
                           child: Column(
                             children: [
-                              MeditationHistoryWeekSwitcher(),
+                              HistoryCategoryDropdown(),
+                              SizedBox(height: ZenSpacing.sectionGap),
+                              HistoryWeekSwitcher(),
                               SizedBox(height: ZenSpacing.sectionGap),
                               Expanded(
                                 // Its intrinsic height is the minimum; in
                                 // the Expanded it still fills the space.
                                 child: SizedBox(
                                   height: ZenBarChart.defaultHeight,
-                                  child: MeditationHistoryChart(),
+                                  child: HistoryChart(),
                                 ),
                               ),
                               SizedBox(height: ZenSpacing.sectionGap),
-                              MeditationHistoryTotal(),
+                              HistoryTotal(),
                             ],
                           ),
                         ),
@@ -71,11 +89,12 @@ class MeditationHistoryBody extends StatelessWidget {
                     ),
               );
             }
-            // The chart keeps the full height; the switcher and the total
-            // sit next to it, and scroll only when large text doesn't fit.
+            // The chart keeps the full height; the dropdown, the switcher
+            // and the total sit next to it, and scroll only when large text
+            // doesn't fit.
             return const Row(
               children: [
-                Expanded(child: MeditationHistoryChart()),
+                Expanded(child: HistoryChart()),
                 SizedBox(width: ZenSpacing.mainGap),
                 Expanded(
                   child: Center(
@@ -83,9 +102,11 @@ class MeditationHistoryBody extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          MeditationHistoryWeekSwitcher(),
+                          HistoryCategoryDropdown(),
                           SizedBox(height: ZenSpacing.sectionGap),
-                          MeditationHistoryTotal(),
+                          HistoryWeekSwitcher(),
+                          SizedBox(height: ZenSpacing.sectionGap),
+                          HistoryTotal(),
                         ],
                       ),
                     ),
@@ -100,13 +121,32 @@ class MeditationHistoryBody extends StatelessWidget {
   }
 }
 
-/// The week shown, between ‹ and › to go to the previous and next week.
-class MeditationHistoryWeekSwitcher extends StatelessWidget {
-  const MeditationHistoryWeekSwitcher({super.key});
+/// The habit whose history is shown: meditation or hydration.
+class HistoryCategoryDropdown extends StatelessWidget {
+  const HistoryCategoryDropdown({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<MeditationHistoryViewModel>();
+    final viewModel = context.read<HistoryViewModel>();
+    return ZenDropdown<HistoryCategory>(
+      entries: [
+        for (final category in viewModel.categories)
+          DropdownMenuEntry(label: category.label, value: category),
+      ],
+      initialSelection: viewModel.category,
+      leadingIcon: Icons.bar_chart_rounded,
+      onSelected: viewModel.categorySelected,
+    );
+  }
+}
+
+/// The week shown, between ‹ and › to go to the previous and next week.
+class HistoryWeekSwitcher extends StatelessWidget {
+  const HistoryWeekSwitcher({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final viewModel = context.watch<HistoryViewModel>();
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -144,32 +184,32 @@ class MeditationHistoryWeekSwitcher extends StatelessWidget {
   }
 }
 
-/// The minutes of each day of the week, with today in ink.
-class MeditationHistoryChart extends StatelessWidget {
-  const MeditationHistoryChart({super.key});
+/// The amount of each day of the week (minutes or ml), with today in ink.
+class HistoryChart extends StatelessWidget {
+  const HistoryChart({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<MeditationHistoryViewModel>();
+    final viewModel = context.watch<HistoryViewModel>();
     return ZenBarChart(
       values: viewModel.values,
-      labels: MeditationHistoryViewModel.dayLabels,
+      labels: HistoryViewModel.dayLabels,
       valueLabels: viewModel.valueLabels,
       semanticLabels: viewModel.semanticLabels,
       highlightedIndex: viewModel.highlightedIndex,
-      axisLabel: 'min',
+      axisLabel: viewModel.axisLabel,
     );
   }
 }
 
-/// The minutes of the week, such as "85 minutes in total".
-class MeditationHistoryTotal extends StatelessWidget {
-  const MeditationHistoryTotal({super.key});
+/// The week's total, such as "85 minutes in total" or "8.40 L in total".
+class HistoryTotal extends StatelessWidget {
+  const HistoryTotal({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Text(
-      context.select<MeditationHistoryViewModel, String>((vm) => vm.totalLabel),
+      context.select<HistoryViewModel, String>((vm) => vm.totalLabel),
       style: ZenTheme.of(context).typography.display,
       textAlign: TextAlign.center,
     );

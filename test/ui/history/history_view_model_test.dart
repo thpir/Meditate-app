@@ -2,8 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meditate_app/data/repositories/meditation_history_repository.dart';
+import 'package:meditate_app/data/repositories/water_intake_repository.dart';
 import 'package:meditate_app/data/services/database_service.dart';
-import 'package:meditate_app/ui/meditation_history/view_model/meditation_history_view_model.dart';
+import 'package:meditate_app/domain/models/history_category.dart';
+import 'package:meditate_app/domain/models/water_volume.dart';
+import 'package:meditate_app/ui/history/view_model/history_view_model.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/services/fake_database_service.dart';
 
@@ -31,8 +35,11 @@ Future<void> settle() async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late FakeDatabaseService database;
   late MeditationHistoryRepository history;
+  late WaterIntakeRepository water;
   late DateTime now;
 
   /// Thursday 3 December 2026, in the week of Monday 30 November.
@@ -44,29 +51,40 @@ void main() {
     plannedDuration: const Duration(minutes: 10),
   );
 
-  Future<MeditationHistoryViewModel> open() async {
-    final viewModel = MeditationHistoryViewModel(history, now: () => now);
+  HistoryViewModel create() {
+    final viewModel = HistoryViewModel(history, water, now: () => now);
     addTearDown(viewModel.dispose);
+    return viewModel;
+  }
+
+  Future<HistoryViewModel> open() async {
+    final viewModel = create();
     await settle();
     return viewModel;
   }
 
-  setUp(() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     database = FakeDatabaseService();
     history = MeditationHistoryRepository(databaseService: database);
     now = thursday;
+    water = WaterIntakeRepository(databaseService: database, now: () => now);
+    await water.ready;
+    database.queries.clear();
   });
 
-  test('opens on the current week once it has loaded', () async {
-    final viewModel = MeditationHistoryViewModel(history, now: () => now);
-    addTearDown(viewModel.dispose);
+  test('opens on meditation and the current week once loaded', () async {
+    final viewModel = create();
     expect(viewModel.loaded, isFalse);
 
     await settle();
 
     expect(viewModel.loaded, isTrue);
+    expect(viewModel.category, HistoryCategory.meditation);
+    expect(viewModel.title, 'Meditation history');
+    expect(viewModel.axisLabel, 'min');
     expect(viewModel.weekLabel, '30 Nov – 6 Dec');
-    expect(MeditationHistoryViewModel.dayLabels.first, 'Mon');
+    expect(HistoryViewModel.dayLabels.first, 'Mon');
   });
 
   test('shows the minutes per day, rounded, and their total', () async {
@@ -191,8 +209,7 @@ void main() {
       await record(DateTime(2026, 11, 2, 7), 300); // The first session
       await record(DateTime(2026, 11, 18, 7), 600); // Two weeks back
 
-      final viewModel = MeditationHistoryViewModel(history, now: () => now);
-      addTearDown(viewModel.dispose);
+      final viewModel = create();
       gated.gates.last.complete();
       await settle();
 
@@ -247,7 +264,7 @@ void main() {
   });
 
   test('stops listening once disposed', () async {
-    final viewModel = MeditationHistoryViewModel(history, now: () => now);
+    final viewModel = HistoryViewModel(history, water, now: () => now);
     await settle();
     viewModel.dispose();
 
@@ -255,5 +272,112 @@ void main() {
     await settle();
 
     expect(database.queries, hasLength(1));
+  });
+
+  group('hydration', () {
+    Future<HistoryViewModel> openHydration() async {
+      final viewModel = await open();
+      viewModel.categorySelected(HistoryCategory.hydration);
+      await settle();
+      return viewModel;
+    }
+
+    test('shows the ml per day and the total in litres', () async {
+      database.waterDays.addAll({'2026-11-30': 1250, '2026-12-02': 2000});
+      await water.add(); // 200 ml today
+
+      final viewModel = await openHydration();
+
+      expect(viewModel.category, HistoryCategory.hydration);
+      expect(viewModel.title, 'Hydration history');
+      expect(viewModel.axisLabel, 'ml');
+      expect(viewModel.values, [1250.0, 0.0, 2000.0, 200.0, 0.0, 0.0, 0.0]);
+      expect(viewModel.valueLabels, ['1250', '', '2000', '200', '', '', '']);
+      expect(viewModel.totalLabel, '3.45 L in total');
+      expect(viewModel.highlightedIndex, 3);
+      expect(
+        viewModel.semanticLabels[0],
+        'Monday 30 November: 1250 millilitres',
+      );
+      expect(
+        viewModel.semanticLabels[3],
+        'Thursday 3 December, today: 200 millilitres',
+      );
+      expect(viewModel.semanticLabels[1], 'Tuesday 1 December: 0 millilitres');
+    });
+
+    test('the title follows the choice before the week has loaded', () async {
+      final viewModel = await open();
+      var notifications = 0;
+      viewModel.addListener(() => notifications++);
+
+      viewModel.categorySelected(HistoryCategory.hydration);
+
+      expect(viewModel.title, 'Hydration history');
+      expect(notifications, 1);
+
+      viewModel.categorySelected(HistoryCategory.hydration); // Ignored
+      viewModel.categorySelected(null); // Ignored
+      expect(notifications, 1);
+    });
+
+    test('goes back to the week of the first day with water', () async {
+      database.waterDays['2026-11-25'] = 800; // Last week
+      await record(DateTime(2026, 11, 2, 7), 300); // A month of meditation
+
+      final viewModel = await openHydration();
+      expect(viewModel.canGoToPreviousWeek, isTrue);
+
+      viewModel.previousWeekButtonPressed();
+      await settle();
+      expect(viewModel.weekLabel, '23 Nov – 29 Nov');
+      expect(viewModel.values[2], 800);
+      expect(viewModel.canGoToPreviousWeek, isFalse);
+    });
+
+    test('keeps the week shown when switching habits', () async {
+      database.waterDays['2026-11-25'] = 800;
+      await record(DateTime(2026, 11, 24, 7), 600);
+
+      final viewModel = await open();
+      viewModel.previousWeekButtonPressed();
+      await settle();
+      expect(viewModel.values[1], 10);
+
+      viewModel.categorySelected(HistoryCategory.hydration);
+      await settle();
+      expect(viewModel.weekLabel, '23 Nov – 29 Nov');
+      expect(viewModel.values, [0.0, 0.0, 800.0, 0.0, 0.0, 0.0, 0.0]);
+
+      viewModel.categorySelected(HistoryCategory.meditation);
+      await settle();
+      expect(viewModel.weekLabel, '23 Nov – 29 Nov');
+      expect(viewModel.totalLabel, '10 minutes in total');
+    });
+
+    test('reloads when water is logged, but not for a session', () async {
+      final viewModel = await openHydration();
+      final queries = database.queries.length;
+
+      await water.selectVolume(WaterVolume.ml300);
+      await water.add();
+      await settle();
+      expect(viewModel.values[3], 300);
+
+      await record(DateTime(2026, 12, 3, 9), 600);
+      await settle();
+      expect(database.queries, hasLength(queries));
+      expect(viewModel.totalLabel, '0.30 L in total');
+    });
+
+    test('meditation doesn\'t reload when water is logged', () async {
+      await open();
+      final queries = database.queries.length;
+
+      await water.add();
+      await settle();
+
+      expect(database.queries, hasLength(queries));
+    });
   });
 }

@@ -9,6 +9,8 @@ import 'package:meditate_app/domain/models/water_volume.dart';
 import 'package:meditate_app/ui/water_intake/view_model/water_intake_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/services/fake_database_service.dart';
+
 /// Holds every read back until [gate] completes, then returns the defaults.
 class GatedPrefsService implements SharedPrefsService {
   final gate = Completer<void>();
@@ -54,7 +56,10 @@ void main() {
       SharedPrefsService.WATER_GOAL_KEY: 2500,
     });
     userPreferences = UserPreferences();
-    repository = WaterIntakeRepository(now: () => DateTime(2026, 11, 23));
+    repository = WaterIntakeRepository(
+      databaseService: FakeDatabaseService(),
+      now: () => DateTime(2026, 11, 23),
+    );
     await waitForPreferences();
     await repository.ready;
     viewModel = WaterIntakeViewModel(userPreferences, repository);
