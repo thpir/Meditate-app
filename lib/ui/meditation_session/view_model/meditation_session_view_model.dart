@@ -135,6 +135,40 @@ class MeditationSessionViewModel extends ChangeNotifier {
   /// The screen-reader label of the button that starts the session again.
   String get startAgainButtonLabel => 'Start again';
 
+  /// Whether leaving the session asks for confirmation first: until it runs
+  /// to its end. From the completion view nothing is lost, so it doesn't
+  /// ask. A session that is left can't be resumed.
+  bool get confirmsLeaving => !_isCompleted && !_left;
+
+  /// The question of the dialog that confirms leaving the session.
+  String get leaveDialogTitle => 'Leave this session?';
+
+  /// What leaving does, such as "Your session stops and can't be continued.
+  /// The 7 minutes so far are saved in your history.", or that it is too
+  /// short to be saved.
+  String get leaveDialogMessage {
+    const stops = "Your session stops and can't be continued.";
+    final seconds = min(
+      _stopwatch.elapsed.inSeconds,
+      duration.duration.inSeconds,
+    );
+    if (seconds < MeditationHistoryRepository.minimumDuration.inSeconds) {
+      return "$stops It's too short to be saved in your history.";
+    }
+    final minutes = seconds ~/ 60;
+    final soFar =
+        minutes == 1
+            ? 'The 1 minute so far is saved'
+            : 'The $minutes minutes so far are saved';
+    return '$stops $soFar in your history.';
+  }
+
+  /// The action of the dialog that leaves the session.
+  String get leaveDialogConfirmLabel => 'Leave';
+
+  /// The action of the dialog that stays in the session.
+  String get leaveDialogCancelLabel => 'Keep meditating';
+
   /// The title of the session's notification and lock-screen player.
   String get mediaTitle => 'Meditation';
 

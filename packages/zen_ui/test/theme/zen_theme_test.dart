@@ -69,6 +69,18 @@ void main() {
       expect(theme.timePickerTheme.dialHandColor, colors.ink);
       expect(theme.colorScheme.primary, colors.ink);
     });
+
+    test('styles dialogs on the menu surface, flat, with a canvas border', () {
+      final dialog = theme.dialogTheme;
+      expect(dialog.backgroundColor, colors.menuSurface);
+      expect(dialog.elevation, 0);
+      final shape = dialog.shape! as RoundedRectangleBorder;
+      expect(shape.borderRadius, ZenRadii.menu);
+      expect(shape.side.color, colors.canvas);
+      expect(dialog.titleTextStyle, ZenTypography.light.heading);
+      expect(dialog.contentTextStyle, ZenTypography.light.body);
+      expect(dialog.constraints?.maxWidth, ZenSizes.maxContentWidth);
+    });
   });
 
   group('ZenThemeData', () {

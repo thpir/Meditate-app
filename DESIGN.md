@@ -57,7 +57,7 @@ Use colors only through `ZenTheme.of(context).colors`. Never write a `Color(0x�
 | `ink` | `#24263D` | Ink (navy) | All text and icons. Fill and border of a selected or active control. Progress indicators. Snack bar background. |
 | `onInk` | `#EEF1DA` | Cream on ink | Text and icons on an ink fill (selected or active state, snack bars). The same value as `highlight`. |
 | `accent` | `#C7D9DD` | Accent (blue-grey) | Only the wave crest of the water illustration. |
-| `menuSurface` | `#FFFFFF` | Menu surface | Popup menus, dropdown lists and the time picker. |
+| `menuSurface` | `#FFFFFF` | Menu surface | Popup menus, dropdown lists, the time picker and dialogs. |
 | `attention` | `#93000A` | Attention (red) | Small markers only: the `ZenBadge` dot, the inner border of a field in error and its error icon. |
 | `attentionSurface` | `#FFDAD6` | Attention surface | Background of something that needs attention. Not used. |
 
@@ -75,7 +75,7 @@ Rules:
 
 **Exception: confetti.** `ZenConfetti` draws its particles in the colourful colours of the `confetti` package by default: a completed goal may be festive (P9). It doesn't name a colour itself. A calmer burst passes its own `colors`, taken from `ZenColors`.
 
-**Material parts.** `ZenTheme.materialTheme()` maps the tokens onto the Material `ColorScheme` (`primary` is ink, `error` is attention, and so on) and styles the app bar, snack bar, popup menu, time picker, progress indicator and icons. A Material widget the theme doesn't style yet (a dialog, a switch, a bottom sheet) gets generated colors that don't match. Before you use one, style it in `materialTheme()`, as a proposal.
+**Material parts.** `ZenTheme.materialTheme()` maps the tokens onto the Material `ColorScheme` (`primary` is ink, `error` is attention, and so on) and styles the app bar, snack bar, popup menu, time picker, dialog, progress indicator and icons. A Material widget the theme doesn't style yet (a switch, a bottom sheet) gets generated colors that don't match. Before you use one, style it in `materialTheme()`, as a proposal.
 
 ### Typography
 
@@ -138,6 +138,7 @@ The ring widths of circles and pills are part of the component, not spacing: see
 | `ZenConfetti` particles | Soft ovals from 10 × 7 to 18 × 12 (`ZenConfetti.minimumParticleSize`, `maximumParticleSize`) |
 | Start again button in the session's completion view | A `ZenRoundButton` of 80, the size of a − / + pair |
 | `ZenBarChart` | Fills its parent; 240 high (`ZenBarChart.defaultHeight`) when the height is unbounded. A bar is 60% of its slot, at most 40 wide, and at least a quarter of its width high. On the Meditation history screen it is at least 240 high in portrait. |
+| `ZenConfirmDialog` | At least 280 and at most `ZenSizes.maxContentWidth` (400) wide |
 | Avatar in the Pick an avatar grid | 40% of the screen width, at most 160. Its selected badge is a quarter of that. |
 | Icons in app bars and pills | 24 (the default) |
 
@@ -145,7 +146,7 @@ Circular components take their diameter as `size` and derive everything else fro
 
 ### Shape and elevation
 
-- **Circles** (`BoxShape.circle`) for main elements and round buttons. **Pills** for everything else: `ZenRadii.pillOuter` (40) and `ZenRadii.pillInner` (30). Menus, dropdown lists and the time picker use `ZenRadii.menu` (30).
+- **Circles** (`BoxShape.circle`) for main elements and round buttons. **Pills** for everything else: `ZenRadii.pillOuter` (40) and `ZenRadii.pillInner` (30). Menus, dropdown lists, the time picker and dialogs use `ZenRadii.menu` (30).
 - Never use square corners or small radii.
 - Borders are `ZenSizes.border` (1 px): `canvas` by default, `ink` on a selected or active control and on `ZenSelectedBadge`, `attention` on a field in error. With keyboard focus, the inner border doubles to `ZenSizes.focusBorder` (2 px) and is `canvas`, also on a selected control; on a field in error it stays `attention`.
 - **Flat.** No shadows and no elevation. The theme keeps app bars flat (`elevation: 0`, `scrolledUnderElevation: 0`), also when content scrolls under them. Depth comes from the ring and the gradient.
@@ -258,6 +259,7 @@ All components live in [`packages/zen_ui/lib/src/components`](packages/zen_ui/li
 | Progress of a timer, with content inside | `ZenProgressRing` |
 | Values per day or category, compared as bars (minutes per day of a week) | `ZenBarChart` |
 | A short celebration when a goal is reached (a session ran to its end) | `ZenConfetti`, over the screen |
+| A confirmation before an action that can't be undone (leaving a meditation session) | `ZenConfirmDialog` |
 | "This keeps running in the background" on an icon | `ZenIconButton(badgeVisible: true)`, or `ZenBadge` around another child |
 | Loading inside a screen | `ZenSpinner` |
 | Waiting for app-wide data at start | `ZenLoadingScreen` |
@@ -389,6 +391,16 @@ One short burst of confetti that marks a completed goal: soft oval particles tha
 - **Accessibility:** taps go through it, and screen readers skip it. The screen announces the goal itself, such as with a live region.
 - **Tests:** it has no golden, because its particles are random and move by the wall clock. Its widget test checks when it plays and with which look.
 
+### `ZenConfirmDialog`
+
+A dialog that asks to confirm an action that can't be undone: the Material dialog as the theme styles it, on the menu surface. [`zen_confirm_dialog.dart`](packages/zen_ui/lib/src/components/zen_confirm_dialog.dart)
+- **Use for:** a question before something the user can't take back, such as leaving a running meditation session. Never for information (see [Feedback](#feedback)), and not for a choice that can simply be changed back.
+- **Parameters:** `title` (the question, sentence case: "Leave this session?"), `message` (what happens, one or two plain sentences), `confirmLabel` ("Leave"), `cancelLabel` ("Keep meditating"). Open it with `ZenConfirmDialog.show(context, …)`, which returns `true` when the user confirmed and `false` otherwise; pass `useRootNavigator: false` in Widgetbook.
+- **Look:** `menuSurface` with `ZenRadii.menu` and a 1 px `canvas` border, flat (no elevation or shadow), the title in `heading` and the message in `body`, 24 around them and 8 between them. The actions are ink text buttons in `control`, at the bottom right: cancel, then confirm. When they don't fit side by side they stack, cancel on top. The barrier is Material's.
+- **Layout:** at least 280 and at most `ZenSizes.maxContentWidth` wide, centred over the screen.
+- **States:** tapping beside it or going back cancels.
+- **Accessibility:** announced as a dialog named after its `title` (also on Android, where Material would say "Alert"). The actions are buttons named by their labels.
+
 ### `ZenBadge`
 
 A small red dot inside the top-right corner of its child, where an icon leaves space, so it doesn't cover the icon. [`zen_badge.dart`](packages/zen_ui/lib/src/components/zen_badge.dart)
@@ -495,6 +507,7 @@ Scaffold(
 - **A lasting problem** (e.g. notifications blocked): a `note` text, centred, under the element it concerns, as long as the problem lasts.
 - **State** (on, selected) shows in the component itself (ink fill), not in a message.
 - **A completed goal** (a session that ran to its end): a completion view in the screen itself, with `ZenConfetti` (see [Screen layout](#screen-layout)).
+- **An action that can't be undone** (leaving a running session): ask first with a `ZenConfirmDialog`. Ask only when something would be lost: the session's completion view leaves without asking.
 - Don't use dialogs for information. A picker (`showTimePicker`) is fine for input.
 
 ## Accessibility
@@ -572,6 +585,7 @@ How a proposal moves on:
 | P7 | `ZenBarChart`: a bar chart with ringed-pill bars, for the meditation history | *Adopted* 2026-12-06. Changed by the developer: the bars stand square on the baseline (a pill sunk below it) and are at least half their top's radius high, and the labels and value labels shrink as a group to one size. A highlighted bar without a value shows nothing, so the history screen highlights today only once it has minutes. See [`ZenBarChart`](#zenbarchart). |
 | P8 | A `ZenIconButton` without `onPressed` at `ZenOpacity.disabled` (40%) | *Adopted* 2026-12-06, as proposed. See [`ZenIconButton`](#zeniconbutton). |
 | P9 | A completion view at the end of a meditation session, with a burst of confetti (`ZenConfetti`), for KL-02 | *Adopted* 2026-12-07. Changed by the developer: the confetti is colourful by default (the `confetti` package's colours) instead of the Zen palette, which a screen can still pass as `colors`; the ring cross-fades into the completion view in 500 ms (the new `ZenMotion.viewChange`) instead of 900. See [`ZenConfetti`](#zenconfetti) and the completion view in [Screen layout](#screen-layout). |
+| P10 | A confirmation dialog, for leaving a meditation session (KL-06): the Material dialog styled in `materialTheme()` on the menu surface (white, `ZenRadii.menu`, 1 px `canvas` border, flat), the title in `heading`, the message in `body`, and a cancel and a confirm action. **A** (recommended): ink text buttons in `control`, like the time picker. **B**: two full-width ringed pills. Tapping beside it or going back cancels. In `zen_ui` it would become `ZenConfirmDialog` (labels as parameters, returns true or false). | *Adopted* 2026-12-09, as variant A. The dialog is named after its title for screen readers. See [`ZenConfirmDialog`](#zenconfirmdialog). |
 
 ## Widgetbook
 

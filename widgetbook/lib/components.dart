@@ -286,6 +286,40 @@ final List<WidgetbookNode> components = [
     ],
   ),
   WidgetbookComponent(
+    name: 'ZenConfirmDialog',
+    useCases: [
+      WidgetbookUseCase(
+        name: 'Default',
+        // The dialog itself, without its route: it centres itself.
+        builder:
+            (context) => ZenConfirmDialog(
+              title: context.knobs.string(
+                label: 'Title',
+                initialValue: 'Leave this session?',
+              ),
+              message: context.knobs.string(
+                label: 'Message',
+                initialValue:
+                    "Your session stops and can't be continued. The 7 "
+                    'minutes so far are saved in your history.',
+              ),
+              confirmLabel: context.knobs.string(
+                label: 'Confirm label',
+                initialValue: 'Leave',
+              ),
+              cancelLabel: context.knobs.string(
+                label: 'Cancel label',
+                initialValue: 'Keep meditating',
+              ),
+            ),
+      ),
+      WidgetbookUseCase(
+        name: 'Leaving a session',
+        builder: (context) => const _LeaveSessionDemo(),
+      ),
+    ],
+  ),
+  WidgetbookComponent(
     name: 'ZenDropdown',
     useCases: [
       WidgetbookUseCase(
@@ -673,6 +707,69 @@ final List<WidgetbookNode> components = [
     ],
   ),
 ];
+
+/// A stand-in for the session screen: the back arrow asks with a
+/// [ZenConfirmDialog], and the answer shows under the ring. The dialog opens
+/// on the use case's `material_ui` navigator: `useRootNavigator: false`.
+class _LeaveSessionDemo extends StatefulWidget {
+  const _LeaveSessionDemo();
+
+  @override
+  State<_LeaveSessionDemo> createState() => _LeaveSessionDemoState();
+}
+
+class _LeaveSessionDemoState extends State<_LeaveSessionDemo> {
+  var _answer = 'Tap the back arrow';
+
+  Future<void> _confirmLeaving() async {
+    final leave = await ZenConfirmDialog.show(
+      context,
+      title: 'Leave this session?',
+      message:
+          "Your session stops and can't be continued. The 7 minutes so far "
+          'are saved in your history.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep meditating',
+      useRootNavigator: false,
+    );
+    setState(() => _answer = leave ? 'Left the session' : 'Kept meditating');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final typography = ZenTheme.of(context).typography;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ZenProgressRing(
+                size: 240,
+                progress: 0.47,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    const Icon(Icons.pause_rounded),
+                    Text('07:03', style: typography.display),
+                    Text('15:00', style: typography.control),
+                  ],
+                ),
+              ),
+              const SizedBox(height: ZenSpacing.sectionGap),
+              Text(_answer, style: typography.note),
+            ],
+          ),
+        ),
+        Align(
+          alignment: Alignment.topLeft,
+          child: ZenBackButton(onPressed: _confirmLeaving),
+        ),
+      ],
+    );
+  }
+}
 
 /// The avatar grid of Pick an avatar; tap an avatar to select it.
 class _AvatarPicker extends StatefulWidget {

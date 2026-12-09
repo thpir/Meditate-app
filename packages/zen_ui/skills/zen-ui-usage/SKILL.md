@@ -20,7 +20,7 @@ import 'package:zen_ui/zen_ui.dart';
 MaterialApp(theme: ZenTheme.materialTheme(), home: const HomeScreen());
 ```
 
-The theme puts screens and app bars on the lavender canvas, sets Nunito, and styles snack bars, popup menus, the time picker and progress indicators. Don't set `backgroundColor` on a `Scaffold`, an `AppBar` or a `SnackBar`: the theme does it.
+The theme puts screens and app bars on the lavender canvas, sets Nunito, and styles snack bars, popup menus, the time picker, dialogs and progress indicators. Don't set `backgroundColor` on a `Scaffold`, an `AppBar` or a `SnackBar`: the theme does it.
 
 ## Tokens
 
@@ -59,6 +59,7 @@ const SizedBox(height: ZenSpacing.sectionGap);
 | A circular progress with content inside | `ZenProgressRing(size:, progress:, child:)` |
 | Values per day or category, compared as bars | `ZenBarChart(values:, labels:, valueLabels:, semanticLabels:, highlightedIndex:, axisLabel:)`; give it a height (`Expanded` or `SizedBox`) |
 | A short celebration when a goal is reached (a session ran to its end) | `Positioned.fill(child: ZenConfetti(active: viewModel.isCompleted))` over the screen in a `Stack`; one burst each time `active` turns true, colourful unless you pass `colors`. Never as decoration. |
+| A confirmation before an action that can't be undone (leaving a meditation session) | `final ok = await ZenConfirmDialog.show(context, title:, message:, confirmLabel:, cancelLabel:)`; `false` when cancelled, tapped beside or dismissed with back. Not for information. |
 | "This keeps running in the background" on an icon | `badgeVisible: true` on `ZenIconButton`, or `ZenBadge` |
 | Loading inside a screen | `ZenSpinner()`, centred |
 | Waiting for app-wide data at start | `ZenLoadingScreen()` |

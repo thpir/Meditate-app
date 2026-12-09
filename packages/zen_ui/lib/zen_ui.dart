@@ -20,6 +20,7 @@ export 'src/components/zen_badge.dart';
 export 'src/components/zen_bar_chart.dart';
 export 'src/components/zen_chip.dart';
 export 'src/components/zen_confetti.dart';
+export 'src/components/zen_confirm_dialog.dart';
 export 'src/components/zen_dropdown.dart';
 export 'src/components/zen_icon_button.dart';
 export 'src/components/zen_pressable.dart';

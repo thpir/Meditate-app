@@ -36,15 +36,14 @@ Future<void> main() async {
   runApp(MainApp(initialRoute: MainApp.routeForNotification(launchPayload)));
 }
 
-/// Opens the screen of a notification tapped while the app is running, with
-/// only Home below it: the screens above Home are closed first.
+/// Opens the screen of a notification tapped while the app is running.
 void _openNotificationScreen(String payload) {
   final routeName = MainApp.routeForNotification(payload);
   final navigator = _navigatorKey.currentState;
   if (routeName == null || navigator == null) {
     return;
   }
-  unawaited(navigator.pushNamedAndRemoveUntil(routeName, (r) => r.isFirst));
+  MainApp.openFromNotification(navigator, routeName);
 }
 
 class MainApp extends StatelessWidget {
@@ -61,6 +60,25 @@ class MainApp extends StatelessWidget {
     WaterAlertRepository.taskName => WaterIntakeScreen.routeName,
     _ => null,
   };
+
+  /// Opens [routeName] with only Home below it: the screens above Home are
+  /// closed first. When the screen on top asks before it is left (a running
+  /// meditation session, whose `PopScope` can't pop), it is asked instead,
+  /// with [routeName] as the pop request's result: that screen opens the
+  /// route itself once the user agrees, and nothing changes otherwise.
+  static void openFromNotification(NavigatorState navigator, String routeName) {
+    Route<Object?>? top;
+    // A predicate that holds at once pops nothing: it only finds the top.
+    navigator.popUntil((route) {
+      top = route;
+      return true;
+    });
+    if (top?.popDisposition == RoutePopDisposition.doNotPop) {
+      unawaited(navigator.maybePop(routeName));
+      return;
+    }
+    unawaited(navigator.pushNamedAndRemoveUntil(routeName, (r) => r.isFirst));
+  }
 
   @override
   Widget build(BuildContext context) {

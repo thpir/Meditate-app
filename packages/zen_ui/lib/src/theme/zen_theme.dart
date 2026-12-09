@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../foundation/zen_radii.dart';
+import '../foundation/zen_sizes.dart';
+import '../foundation/zen_spacing.dart';
 import 'zen_theme_data.dart';
 import 'zen_typography.dart';
 
@@ -23,8 +25,8 @@ abstract final class ZenTheme {
   /// It holds [data] as an extension, sets the Nunito font, and styles the
   /// Material widgets Zen doesn't wrap, so they match without extra code:
   /// app bars stay flat on the canvas, text and icons are ink, and snack
-  /// bars, popup menus, progress indicators and the time picker use the
-  /// palette.
+  /// bars, popup menus, progress indicators, the time picker and dialogs use
+  /// the palette.
   static ThemeData materialTheme([ZenThemeData data = ZenThemeData.light]) {
     final colors = data.colors;
     final scheme = ColorScheme.fromSeed(seedColor: colors.canvas).copyWith(
@@ -87,6 +89,29 @@ abstract final class ZenTheme {
         entryModeIconColor: colors.ink,
         cancelButtonStyle: TextButton.styleFrom(foregroundColor: colors.ink),
         confirmButtonStyle: TextButton.styleFrom(foregroundColor: colors.ink),
+      ),
+      // Dialogs on the menu surface, flat, with the menu's radius and a thin
+      // canvas border (see ZenConfirmDialog).
+      dialogTheme: DialogThemeData(
+        backgroundColor: colors.menuSurface,
+        surfaceTintColor: const Color(0x00000000),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: ZenRadii.menu,
+          side: BorderSide(color: colors.canvas, width: ZenSizes.border),
+        ),
+        titleTextStyle: data.typography.heading,
+        contentTextStyle: data.typography.body,
+        actionsPadding: const EdgeInsets.fromLTRB(
+          ZenSpacing.s16,
+          0,
+          ZenSpacing.s16,
+          ZenSpacing.s16,
+        ),
+        constraints: const BoxConstraints(
+          minWidth: 280,
+          maxWidth: ZenSizes.maxContentWidth,
+        ),
       ),
       extensions: [data],
     );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:meditate_app/data/repositories/meditation_history_repository.dart';
 import 'package:meditate_app/data/repositories/meditation_session_repository.dart';
@@ -130,27 +132,37 @@ class SessionBody extends StatelessWidget {
           ),
           Positioned.fill(child: ZenConfetti(active: isCompleted)),
           const Align(alignment: Alignment.topLeft, child: ZenBackButton()),
-          const _CloseWhenRequested(),
+          const _LeaveGuard(),
         ],
       ),
     );
   }
 }
 
-/// Closes the session screen when its view model asks for it (Stop in the
-/// notification, or the app swiped away while paused), as the back arrow
-/// does. The view model doesn't navigate: it only says that it wants to
-/// close. It shows nothing.
-class _CloseWhenRequested extends StatefulWidget {
-  const _CloseWhenRequested();
+/// Guards how the session screen is left. It shows nothing.
+///
+/// - The back arrow, the back gesture and a tapped water reminder ask first,
+///   with a [ZenConfirmDialog], until the session has run to its end. A pop
+///   request that carries a route name (from a tapped notification, see
+///   `MainApp.openFromNotification`) opens that route with only Home below
+///   it once the user agrees; any other request returns to Home.
+/// - When the view model asks to close (Stop in the notification, or the
+///   app swiped away while paused), the screen closes without asking, as the
+///   back arrow does, and an open dialog closes with it. The view model
+///   doesn't navigate: it only says that it wants to close.
+class _LeaveGuard extends StatefulWidget {
+  const _LeaveGuard();
 
   @override
-  State<_CloseWhenRequested> createState() => _CloseWhenRequestedState();
+  State<_LeaveGuard> createState() => _LeaveGuardState();
 }
 
-class _CloseWhenRequestedState extends State<_CloseWhenRequested> {
+class _LeaveGuardState extends State<_LeaveGuard> {
   late final MeditationSessionViewModel _viewModel;
   var _closing = false;
+
+  /// Whether the confirmation dialog is open.
+  var _asking = false;
 
   @override
   void initState() {
@@ -170,14 +182,64 @@ class _CloseWhenRequestedState extends State<_CloseWhenRequested> {
       return;
     }
     _closing = true;
-    // Only this screen: never a route that was pushed above it.
+    if (_asking) {
+      // Closes the dialog; _confirmLeaving then closes the screen.
+      Navigator.of(context).pop();
+    } else {
+      _closeScreen();
+    }
+  }
+
+  /// Closes this screen, but never a route that was pushed above it.
+  void _closeScreen() {
     if (ModalRoute.of(context)?.isCurrent ?? false) {
       Navigator.of(context).pop();
     }
   }
 
+  Future<void> _confirmLeaving(bool didPop, Object? result) async {
+    if (didPop || _asking) {
+      return;
+    }
+    _asking = true;
+    final leave = await ZenConfirmDialog.show(
+      context,
+      title: _viewModel.leaveDialogTitle,
+      message: _viewModel.leaveDialogMessage,
+      confirmLabel: _viewModel.leaveDialogConfirmLabel,
+      cancelLabel: _viewModel.leaveDialogCancelLabel,
+    );
+    _asking = false;
+    if (!mounted) {
+      return;
+    }
+    if (_viewModel.closeRequested) {
+      _closeScreen();
+      return;
+    }
+    if (!leave) {
+      return;
+    }
+    // Navigator.pop and pushNamedAndRemoveUntil don't ask the PopScope.
+    final navigator = Navigator.of(context);
+    if (result is String) {
+      unawaited(navigator.pushNamedAndRemoveUntil(result, (r) => r.isFirst));
+    } else {
+      navigator.pop();
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
+  Widget build(BuildContext context) {
+    final confirmsLeaving = context.select<MeditationSessionViewModel, bool>(
+      (viewModel) => viewModel.confirmsLeaving,
+    );
+    return PopScope<Object?>(
+      canPop: !confirmsLeaving,
+      onPopInvokedWithResult: _confirmLeaving,
+      child: const SizedBox.shrink(),
+    );
+  }
 }
 
 /// Cross-fades from the session controls to the completion view when the

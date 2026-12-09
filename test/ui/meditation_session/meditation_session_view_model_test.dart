@@ -333,6 +333,63 @@ void main() {
     });
   });
 
+  group('leaving', () {
+    testWidgets('asks first until the session has run to its end', (
+      tester,
+    ) async {
+      final viewModel = createViewModel();
+      await tester.pump(const Duration(seconds: 2));
+      expect(viewModel.confirmsLeaving, isTrue);
+
+      viewModel.playButtonPressed();
+      expect(viewModel.confirmsLeaving, isTrue, reason: 'paused');
+
+      viewModel.playButtonPressed();
+      await tester.pump(const Duration(minutes: 5));
+      expect(viewModel.isCompleted, isTrue);
+      expect(viewModel.confirmsLeaving, isFalse);
+
+      viewModel.startAgainButtonPressed();
+      expect(viewModel.confirmsLeaving, isTrue, reason: 'started again');
+
+      await disposeViewModel(tester, viewModel);
+      expect(viewModel.confirmsLeaving, isFalse, reason: 'left');
+    });
+
+    testWidgets('the dialog asks to leave, with what is saved', (
+      tester,
+    ) async {
+      final viewModel = createViewModel(duration: MeditationDuration.min10);
+      await tester.pump(const Duration(seconds: 59));
+
+      expect(viewModel.leaveDialogTitle, 'Leave this session?');
+      expect(viewModel.leaveDialogConfirmLabel, 'Leave');
+      expect(viewModel.leaveDialogCancelLabel, 'Keep meditating');
+      expect(
+        viewModel.leaveDialogMessage,
+        "Your session stops and can't be continued. It's too short to be "
+        'saved in your history.',
+      );
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        viewModel.leaveDialogMessage,
+        "Your session stops and can't be continued. The 1 minute so far is "
+        'saved in your history.',
+      );
+
+      // Measured, so it is right also between two ticks.
+      await tester.pump(const Duration(minutes: 6, milliseconds: 500));
+      expect(
+        viewModel.leaveDialogMessage,
+        "Your session stops and can't be continued. The 7 minutes so far "
+        'are saved in your history.',
+      );
+
+      await disposeViewModel(tester, viewModel);
+    });
+  });
+
   testWidgets('dispose closes the session and stops the timer', (tester) async {
     final viewModel = createViewModel();
     await tester.pump(const Duration(seconds: 2));

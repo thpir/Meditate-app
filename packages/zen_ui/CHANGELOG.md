@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- Added `ZenConfirmDialog`: a dialog that asks to confirm an action that can't be undone, with a title, a message and a cancel and a confirm action as ink text buttons; `ZenConfirmDialog.show` returns whether the user confirmed (`false` when they cancel, tap beside it or go back). A screen reader announces its title as its name.
+- `ZenTheme.materialTheme()` styles dialogs: the menu surface, flat, with `ZenRadii.menu`, a 1 px canvas border, the `heading` and `body` roles, and at most `ZenSizes.maxContentWidth` wide.
+
 ## 0.4.0
 
 - Added `ZenConfetti`: one short burst of oval confetti from the top centre each time `active` turns true, colourful by default (pass `colors` for a calmer burst), never looped, letting taps through, left out of semantics, and drawing nothing with animations turned off. The package now depends on `confetti`.

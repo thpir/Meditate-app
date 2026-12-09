@@ -245,6 +245,45 @@ void main() {
     ]);
   });
 
+  testWidgets('confirm dialog', (tester) async {
+    tester.view.physicalSize = const Size(420, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ZenTheme.materialTheme(),
+        home: Builder(
+          builder: (context) {
+            return Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed:
+                      () => ZenConfirmDialog.show(
+                        context,
+                        title: 'Leave this session?',
+                        message:
+                            "Your session stops and can't be continued. The "
+                            '7 minutes so far are saved in your history.',
+                        confirmLabel: 'Leave',
+                        cancelLabel: 'Keep meditating',
+                      ),
+                  child: const Text('Open'),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('confirm_dialog.png'),
+    );
+  });
+
   testWidgets('app bar', (tester) async {
     tester.view.physicalSize = const Size(420, 120);
     tester.view.devicePixelRatio = 1;

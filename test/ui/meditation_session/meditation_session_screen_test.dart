@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meditate_app/data/repositories/meditation_history_repository.dart';
@@ -6,8 +8,10 @@ import 'package:meditate_app/data/repositories/user_preferences.dart';
 import 'package:meditate_app/data/services/media_session_service.dart';
 import 'package:meditate_app/domain/models/meditation_duration.dart';
 import 'package:meditate_app/domain/models/meditation_sound.dart';
+import 'package:meditate_app/main.dart';
 import 'package:meditate_app/ui/meditation_session/view_model/meditation_session_view_model.dart';
 import 'package:meditate_app/ui/meditation_session/widgets/meditation_session_screen.dart';
+import 'package:meditate_app/ui/water_intake/widgets/water_intake_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zen_ui/zen_ui.dart';
@@ -263,5 +267,222 @@ void main() {
     expect(database.sessions.single.duration, const Duration(seconds: 91));
 
     await endTest(tester, viewModel);
+  });
+
+  group('leaving', () {
+    final navigatorKey = GlobalKey<NavigatorState>();
+    final dialog = find.byType(ZenConfirmDialog);
+    final home = find.text('Home');
+
+    /// Home, with the session pushed on top of it, and a stand-in for the
+    /// Water intake route.
+    Future<void> openSession(
+      WidgetTester tester,
+      MeditationSessionViewModel viewModel,
+    ) async {
+      tester.view.physicalSize = phone;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigatorKey,
+          theme: ZenTheme.materialTheme(),
+          home: const Scaffold(body: Text('Home')),
+          routes: {
+            WaterIntakeScreen.routeName:
+                (_) => const Scaffold(body: Text('Water intake')),
+          },
+        ),
+      );
+      unawaited(
+        navigatorKey.currentState!.push(
+          MaterialPageRoute<void>(
+            builder:
+                (_) => ChangeNotifierProvider.value(
+                  value: viewModel,
+                  child: const Scaffold(body: SessionBody()),
+                ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('the back arrow asks first, and Keep meditating stays', (
+      tester,
+    ) async {
+      final database = FakeDatabaseService();
+      final viewModel = await startSession(tester, database: database);
+      await openSession(tester, viewModel);
+      await tester.pump(const Duration(seconds: 90));
+
+      await tester.tap(find.byType(ZenBackButton));
+      await settle(tester);
+      expect(dialog, findsOneWidget);
+      expect(find.text('Leave this session?'), findsOneWidget);
+      expect(
+        find.text(
+          "Your session stops and can't be continued. The 1 minute so far "
+          'is saved in your history.',
+        ),
+        findsOneWidget,
+      );
+      // The session keeps running while the dialog is open.
+      expect(viewModel.isPlaying, isTrue);
+
+      await tester.tap(find.text('Keep meditating'));
+      await settle(tester);
+      expect(dialog, findsNothing);
+      expect(ring, findsOneWidget);
+      expect(viewModel.isPlaying, isTrue);
+      expect(database.sessions, isEmpty);
+
+      await endTest(tester, viewModel);
+    });
+
+    testWidgets('Leave returns to Home and records the run', (tester) async {
+      final database = FakeDatabaseService();
+      final viewModel = await startSession(tester, database: database);
+      await openSession(tester, viewModel);
+      await tester.pump(const Duration(seconds: 90));
+
+      await tester.tap(find.byType(ZenBackButton));
+      await settle(tester);
+      await tester.tap(find.text('Leave'));
+      await settle(tester);
+
+      expect(dialog, findsNothing);
+      expect(ring, findsNothing);
+      expect(home, findsOneWidget);
+      await endTest(tester, viewModel);
+      expect(database.sessions.single.duration, greaterThan(Duration.zero));
+    });
+
+    testWidgets('the back gesture asks first too', (tester) async {
+      final viewModel = await startSession(tester);
+      await openSession(tester, viewModel);
+
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(dialog, findsOneWidget);
+
+      // Going back again only closes the dialog.
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(dialog, findsNothing);
+      expect(ring, findsOneWidget);
+
+      await endTest(tester, viewModel);
+    });
+
+    testWidgets('from the completion view, it leaves without asking', (
+      tester,
+    ) async {
+      final viewModel = await startSession(tester);
+      await openSession(tester, viewModel);
+      await tester.pump(const Duration(minutes: 5));
+      await finishCrossFade(tester);
+      expect(title, findsOneWidget);
+
+      await tester.tap(find.byType(ZenBackButton));
+      await settle(tester);
+
+      expect(dialog, findsNothing);
+      expect(home, findsOneWidget);
+      await endTest(tester, viewModel);
+    });
+
+    testWidgets('stop in the notification closes the dialog and the screen', (
+      tester,
+    ) async {
+      final mediaSession = FakeMediaSessionService();
+      final viewModel = await startSession(tester, mediaSession: mediaSession);
+      await openSession(tester, viewModel);
+      await tester.tap(find.byType(ZenBackButton));
+      await settle(tester);
+      expect(dialog, findsOneWidget);
+
+      mediaSession.commandsController.add(MediaCommand.stop);
+      await tester.pump();
+      await settle(tester);
+
+      expect(dialog, findsNothing);
+      expect(ring, findsNothing);
+      expect(home, findsOneWidget);
+      await endTest(tester, viewModel);
+    });
+
+    testWidgets('a water reminder asks first, and Leave opens Water intake', (
+      tester,
+    ) async {
+      final viewModel = await startSession(tester);
+      await openSession(tester, viewModel);
+
+      MainApp.openFromNotification(
+        navigatorKey.currentState!,
+        WaterIntakeScreen.routeName,
+      );
+      await settle(tester);
+      expect(dialog, findsOneWidget);
+      expect(find.text('Water intake'), findsNothing);
+
+      await tester.tap(find.text('Leave'));
+      await settle(tester);
+      expect(find.text('Water intake'), findsOneWidget);
+      expect(ring, findsNothing);
+
+      // Only Home is below it.
+      navigatorKey.currentState!.pop();
+      await settle(tester);
+      expect(home, findsOneWidget);
+      expect(navigatorKey.currentState!.canPop(), isFalse);
+
+      await endTest(tester, viewModel);
+    });
+
+    testWidgets('a water reminder leaves the session alone on Keep meditating', (
+      tester,
+    ) async {
+      final viewModel = await startSession(tester);
+      await openSession(tester, viewModel);
+
+      MainApp.openFromNotification(
+        navigatorKey.currentState!,
+        WaterIntakeScreen.routeName,
+      );
+      await settle(tester);
+      await tester.tap(find.text('Keep meditating'));
+      await settle(tester);
+
+      expect(find.text('Water intake'), findsNothing);
+      expect(ring, findsOneWidget);
+      expect(viewModel.isPlaying, isTrue);
+
+      await endTest(tester, viewModel);
+    });
+
+    testWidgets('a water reminder after the end opens Water intake at once', (
+      tester,
+    ) async {
+      final viewModel = await startSession(tester);
+      await openSession(tester, viewModel);
+      await tester.pump(const Duration(minutes: 5));
+      await finishCrossFade(tester);
+
+      MainApp.openFromNotification(
+        navigatorKey.currentState!,
+        WaterIntakeScreen.routeName,
+      );
+      await settle(tester);
+
+      expect(dialog, findsNothing);
+      expect(find.text('Water intake'), findsOneWidget);
+      await endTest(tester, viewModel);
+    });
   });
 }
