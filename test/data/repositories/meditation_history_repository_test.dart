@@ -88,14 +88,30 @@ void main() {
       expect(notifications, 1);
     });
 
-    test('a failed save is logged and does not throw or notify', () async {
+    test('a failed save is reported, and does not throw or notify', () async {
       database.failing = true;
       var notifications = 0;
       history.addListener(() => notifications++);
+      var failures = 0;
+      history.saveFailures.listen((_) => failures++);
 
       await record(DateTime(2026, 12, 1, 8), 300);
+      await pumpEventQueue();
 
       expect(notifications, 0);
+      expect(failures, 1);
+    });
+
+    test('reports no failure for a saved or too short session', () async {
+      var failures = 0;
+      history.saveFailures.listen((_) => failures++);
+
+      await record(DateTime(2026, 12, 1, 8), 300);
+      database.failing = true;
+      await record(DateTime(2026, 12, 1, 9), 30);
+      await pumpEventQueue();
+
+      expect(failures, 0);
     });
   });
 
@@ -128,7 +144,7 @@ void main() {
 
       expect(database.queries.last, (monday, DateTime(2026, 12, 7)));
       expect(
-        totals.fold(Duration.zero, (a, b) => a + b),
+        totals!.fold(Duration.zero, (a, b) => a + b),
         const Duration(minutes: 5),
       );
     });
@@ -140,7 +156,7 @@ void main() {
 
         final totals = await history.dailyTotals(monday);
 
-        expect(totals[1], const Duration(minutes: 20));
+        expect(totals![1], const Duration(minutes: 20));
         expect(totals[2], Duration.zero);
       },
     );
@@ -149,11 +165,11 @@ void main() {
       expect(await history.dailyTotals(monday), List.filled(7, Duration.zero));
     });
 
-    test('is 7 zeros when the history cannot be read', () async {
+    test('is null when the history cannot be read', () async {
       await record(DateTime(2026, 12, 1, 8), 300);
       database.failing = true;
 
-      expect(await history.dailyTotals(monday), List.filled(7, Duration.zero));
+      expect(await history.dailyTotals(monday), isNull);
     });
   });
 

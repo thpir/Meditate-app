@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:meditate_app/data/repositories/save_failure_reporter.dart';
 import 'package:meditate_app/data/services/logging_service.dart';
 import 'package:meditate_app/data/services/shared_prefs_service.dart';
 import 'package:meditate_app/domain/models/avatar.dart';
@@ -6,15 +9,18 @@ import 'package:meditate_app/domain/models/meditation_duration.dart';
 import 'package:meditate_app/domain/models/meditation_sound.dart';
 import 'package:meditate_app/domain/models/water_goal.dart';
 
-class UserPreferences extends ChangeNotifier {
+class UserPreferences extends ChangeNotifier with SaveFailureReporter {
   final SharedPrefsService _prefsService;
   final _loggingService = LoggingService();
-  late String _name;
-  late Avatar _avatar;
-  late MeditationDuration _duration;
-  late MeditationSound _sound;
-  WaterGoal _waterGoal = WaterGoal.defaultGoal;
+  // Each preference starts at its first-launch default (PRD FR-APP-02) and
+  // keeps it when its stored value can't be read.
+  var _name = '';
+  var _avatar = Avatar.sofie;
+  var _duration = MeditationDuration.min5;
+  var _sound = MeditationSound.none;
+  var _waterGoal = WaterGoal.defaultGoal;
   var _prefsLoaded = false;
+  var _hasLoadProblem = false;
 
   /// [prefsService] can be injected for testing.
   UserPreferences({SharedPrefsService? prefsService})
@@ -29,12 +35,23 @@ class UserPreferences extends ChangeNotifier {
   WaterGoal get waterGoal => _waterGoal;
   bool get prefsLoaded => _prefsLoaded;
 
+  /// Whether at least one stored preference couldn't be read, or matched no
+  /// option, during loading, so it fell back to its default. A missing value
+  /// (first launch) doesn't count. The app tells the user once, then calls
+  /// [loadProblemShown].
+  bool get hasLoadProblem => _hasLoadProblem;
+
+  /// Marks the load problem as shown to the user, so it's shown only once.
+  void loadProblemShown() {
+    _hasLoadProblem = false;
+  }
+
   set name(String value) {
     _loggingService.i(
       'Setting name to $value, and saving to SharedPreferences',
     );
     _name = value;
-    _prefsService.setString(SharedPrefsService.NAME_KEY, value);
+    _saveString(SharedPrefsService.NAME_KEY, value);
     notifyListeners();
   }
 
@@ -43,7 +60,7 @@ class UserPreferences extends ChangeNotifier {
       'Setting avatar to $value, and saving to SharedPreferences',
     );
     _avatar = value;
-    _prefsService.setInt(SharedPrefsService.AVATAR_KEY, value.id);
+    _saveInt(SharedPrefsService.AVATAR_KEY, value.id);
     notifyListeners();
   }
 
@@ -52,7 +69,7 @@ class UserPreferences extends ChangeNotifier {
       'Setting duration to $value, and saving to SharedPreferences',
     );
     _duration = value;
-    _prefsService.setInt(SharedPrefsService.DURATION_KEY, value.id);
+    _saveInt(SharedPrefsService.DURATION_KEY, value.id);
     notifyListeners();
   }
 
@@ -61,7 +78,7 @@ class UserPreferences extends ChangeNotifier {
       'Setting sound to $value, and saving to SharedPreferences',
     );
     _sound = value;
-    _prefsService.setInt(SharedPrefsService.SOUND_KEY, value.id);
+    _saveInt(SharedPrefsService.SOUND_KEY, value.id);
     notifyListeners();
   }
 
@@ -70,7 +87,7 @@ class UserPreferences extends ChangeNotifier {
       'Setting water goal to $value, and saving to SharedPreferences',
     );
     _waterGoal = value;
-    _prefsService.setInt(SharedPrefsService.WATER_GOAL_KEY, value.ml);
+    _saveInt(SharedPrefsService.WATER_GOAL_KEY, value.ml);
     notifyListeners();
   }
 
@@ -80,74 +97,128 @@ class UserPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Loads every preference on its own: one that can't be read, or whose
+  /// stored id or amount matches no option, keeps its default and sets
+  /// [hasLoadProblem], while the others still load. Nothing is written back,
+  /// so a bad stored value stays until the user changes that setting.
   Future<void> _loadPreferences() async {
     _loggingService.d('Loading preferences from SharedPreferences');
     await Future.wait([
-          getNameFromPrefs(),
-          getAvatarFromPrefs(),
-          getDurationFromPrefs(),
-          getSoundFromPrefs(),
-          getWaterGoalFromPrefs(),
-        ])
-        .catchError((e) {
-          _loggingService.e(
-            'Error loading preferences from SharedPreferences: $e',
-          );
-          _loadDefaultPreferences();
-          return <void>[];
-        })
-        .whenComplete(() {
-          prefsLoaded = true;
-          notifyListeners();
-        });
+      _loadName(),
+      _loadAvatar(),
+      _loadDuration(),
+      _loadSound(),
+      _loadWaterGoal(),
+    ]);
+    prefsLoaded = true;
   }
 
-  Future<void> getNameFromPrefs() async {
-    _name = await _prefsService.getString(SharedPrefsService.NAME_KEY);
-    _loggingService.i('Name from SharedPreferences: $_name');
+  Future<void> _loadName() async {
+    final name = await _read(SharedPrefsService.NAME_KEY, () {
+      return _prefsService.getString(SharedPrefsService.NAME_KEY);
+    });
+    if (name != null) {
+      _name = name;
+    }
   }
 
-  Future<void> getAvatarFromPrefs() async {
-    final int avatarId = await _prefsService.getInt(
-      SharedPrefsService.AVATAR_KEY,
+  Future<void> _loadAvatar() async {
+    final avatarId = await _readInt(SharedPrefsService.AVATAR_KEY);
+    if (avatarId == null) {
+      return;
+    }
+    // A missing key reads as 0, the id of the default avatar.
+    final avatar = Avatar.values.where((a) => a.id == avatarId).firstOrNull;
+    if (avatar == null) {
+      _reportUnknown(SharedPrefsService.AVATAR_KEY, avatarId);
+    } else {
+      _avatar = avatar;
+    }
+  }
+
+  Future<void> _loadDuration() async {
+    final durationId = await _readInt(SharedPrefsService.DURATION_KEY);
+    if (durationId == null) {
+      return;
+    }
+    final duration =
+        MeditationDuration.values.where((d) => d.id == durationId).firstOrNull;
+    if (duration == null) {
+      _reportUnknown(SharedPrefsService.DURATION_KEY, durationId);
+    } else {
+      _duration = duration;
+    }
+  }
+
+  Future<void> _loadSound() async {
+    final soundId = await _readInt(SharedPrefsService.SOUND_KEY);
+    if (soundId == null) {
+      return;
+    }
+    final sound =
+        MeditationSound.values.where((s) => s.id == soundId).firstOrNull;
+    if (sound == null) {
+      _reportUnknown(SharedPrefsService.SOUND_KEY, soundId);
+    } else {
+      _sound = sound;
+    }
+  }
+
+  Future<void> _loadWaterGoal() async {
+    // Stored as ml; 0 means nothing was stored yet, so the default is fine.
+    final waterGoalMl = await _readInt(SharedPrefsService.WATER_GOAL_KEY);
+    if (waterGoalMl == null) {
+      return;
+    }
+    final waterGoal =
+        WaterGoal.values.where((g) => g.ml == waterGoalMl).firstOrNull;
+    if (waterGoal != null) {
+      _waterGoal = waterGoal;
+    } else if (waterGoalMl != 0) {
+      _reportUnknown(SharedPrefsService.WATER_GOAL_KEY, waterGoalMl);
+    }
+  }
+
+  /// Saves a changed preference without waiting for it. A failure is
+  /// logged and reported on [saveFailures]: the value still applies until
+  /// the app closes.
+  void _saveString(String key, String value) =>
+      _save(key, () => _prefsService.setString(key, value));
+
+  void _saveInt(String key, int value) =>
+      _save(key, () => _prefsService.setInt(key, value));
+
+  void _save(String key, Future<void> Function() write) {
+    unawaited(() async {
+      try {
+        await write();
+      } catch (e) {
+        _loggingService.e('Error saving $key to SharedPreferences: $e');
+        reportSaveFailure();
+      }
+    }());
+  }
+
+  Future<int?> _readInt(String key) =>
+      _read(key, () => _prefsService.getInt(key));
+
+  /// Runs [read] for [key] and returns its value, or null when it fails.
+  Future<T?> _read<T>(String key, Future<T> Function() read) async {
+    try {
+      final value = await read();
+      _loggingService.i('$key from SharedPreferences: $value');
+      return value;
+    } catch (e) {
+      _loggingService.e('Error loading $key from SharedPreferences: $e');
+      _hasLoadProblem = true;
+      return null;
+    }
+  }
+
+  void _reportUnknown(String key, int value) {
+    _loggingService.e(
+      'Stored $key $value matches no option, using the default',
     );
-    _loggingService.i('Avatar ID from SharedPreferences: $avatarId');
-    _avatar = Avatar.values.firstWhere((avatar) => avatar.id == avatarId);
-  }
-
-  Future<void> getDurationFromPrefs() async {
-    final int durationId = await _prefsService.getInt(
-      SharedPrefsService.DURATION_KEY,
-    );
-    _loggingService.i('Duration ID from SharedPreferences: $durationId');
-    _duration = MeditationDuration.values.firstWhere(
-      (duration) => duration.id == durationId,
-    );
-  }
-
-  Future<void> getSoundFromPrefs() async {
-    final int soundId = await _prefsService.getInt(
-      SharedPrefsService.SOUND_KEY,
-    );
-    _loggingService.i('Sound ID from SharedPreferences: $soundId');
-    _sound = MeditationSound.values.firstWhere((sound) => sound.id == soundId);
-  }
-
-  Future<void> getWaterGoalFromPrefs() async {
-    // Stored as ml; 0 (nothing stored yet) falls back to the default goal.
-    final int waterGoalMl = await _prefsService.getInt(
-      SharedPrefsService.WATER_GOAL_KEY,
-    );
-    _loggingService.i('Water goal (ml) from SharedPreferences: $waterGoalMl');
-    _waterGoal = WaterGoal.fromMl(waterGoalMl);
-  }
-
-  void _loadDefaultPreferences() {
-    _loggingService.i('Loading default preferences');
-    _name = '';
-    _avatar = Avatar.values[0];
-    _duration = MeditationDuration.values[0];
-    _sound = MeditationSound.values[0];
-    _waterGoal = WaterGoal.defaultGoal;
+    _hasLoadProblem = true;
   }
 }

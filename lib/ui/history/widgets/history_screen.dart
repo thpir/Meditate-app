@@ -202,16 +202,34 @@ class HistoryChart extends StatelessWidget {
   }
 }
 
-/// The week's total, such as "85 minutes in total" or "8.40 L in total".
+/// The week's total, such as "85 minutes in total" or "8.40 L in total",
+/// with a note underneath when the week couldn't be loaded.
 class HistoryTotal extends StatelessWidget {
   const HistoryTotal({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      context.select<HistoryViewModel, String>((vm) => vm.totalLabel),
-      style: ZenTheme.of(context).typography.display,
-      textAlign: TextAlign.center,
+    final typography = ZenTheme.of(context).typography;
+    final loadProblemNote = context.select<HistoryViewModel, String?>(
+      (vm) => vm.loadProblemNote,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          context.select<HistoryViewModel, String>((vm) => vm.totalLabel),
+          style: typography.display,
+          textAlign: TextAlign.center,
+        ),
+        if (loadProblemNote != null) ...[
+          const SizedBox(height: ZenSpacing.s8),
+          Text(
+            loadProblemNote,
+            textAlign: TextAlign.center,
+            style: typography.note,
+          ),
+        ],
+      ],
     );
   }
 }

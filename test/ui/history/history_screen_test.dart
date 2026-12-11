@@ -11,12 +11,13 @@ import 'package:zen_ui/zen_ui.dart';
 import '../../data/services/fake_database_service.dart';
 
 void main() {
+  late FakeDatabaseService database;
   late MeditationHistoryRepository history;
   late WaterIntakeRepository water;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    final database = FakeDatabaseService();
+    database = FakeDatabaseService();
     history = MeditationHistoryRepository(databaseService: database);
     water = WaterIntakeRepository(databaseService: database);
     await water.ready;
@@ -79,6 +80,22 @@ void main() {
         }
       });
     }
+  }
+
+  for (final (name, size) in [
+    ('portrait', const Size(360, 640)),
+    ('landscape', const Size(640, 360)),
+  ]) {
+    testWidgets('notes a week that could not be loaded, and fits in $name', (
+      tester,
+    ) async {
+      database.failing = true;
+      await pumpScreen(tester, size: size, textScale: 2);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('0 minutes in total'), findsOneWidget);
+      expect(find.text("This week couldn't be loaded."), findsOneWidget);
+    });
   }
 
   testWidgets('in portrait, the chart fills the height that is left', (

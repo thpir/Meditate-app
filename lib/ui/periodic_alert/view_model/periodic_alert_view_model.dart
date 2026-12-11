@@ -30,6 +30,13 @@ class PeriodicAlertViewModel extends ChangeNotifier {
   /// True after the user refused notifications while turning the alert on.
   bool get permissionDenied => _permissionDenied && !enabled;
 
+  /// The note under the settings when the stored times and interval couldn't
+  /// be read, so the defaults were loaded; null otherwise.
+  String? get loadProblemNote =>
+      _repository.loadFailed
+          ? "Your saved times and interval couldn't be loaded, so check them."
+          : null;
+
   TimeOfDay get startTime => _repository.startTime;
   TimeOfDay get endTime => _repository.endTime;
 

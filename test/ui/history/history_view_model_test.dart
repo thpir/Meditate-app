@@ -87,6 +87,36 @@ void main() {
     expect(HistoryViewModel.dayLabels.first, 'Mon');
   });
 
+  group('a week that can\'t be read', () {
+    test('shows 0 for every day with a note', () async {
+      await record(DateTime(2026, 11, 30, 7), 600);
+      database.failing = true;
+
+      final viewModel = await open();
+
+      expect(viewModel.values, List.filled(7, 0.0));
+      expect(viewModel.totalLabel, '0 minutes in total');
+      expect(viewModel.loadProblemNote, "This week couldn't be loaded.");
+    });
+
+    test('loses its note once the week reads again', () async {
+      database.failing = true;
+      final viewModel = await open();
+
+      database.failing = false;
+      viewModel.categorySelected(HistoryCategory.hydration);
+      await settle();
+
+      expect(viewModel.loadProblemNote, isNull);
+    });
+
+    test('has no note when it reads', () async {
+      final viewModel = await open();
+
+      expect(viewModel.loadProblemNote, isNull);
+    });
+  });
+
   test('shows the minutes per day, rounded, and their total', () async {
     await record(DateTime(2026, 11, 30, 7), 600); // Monday, 10 minutes
     await record(DateTime(2026, 11, 30, 21), 90); // Monday, 1.5 minutes

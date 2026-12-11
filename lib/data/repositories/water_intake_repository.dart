@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:meditate_app/data/repositories/save_failure_reporter.dart';
 import 'package:meditate_app/data/services/database_service.dart';
 import 'package:meditate_app/data/services/logging_service.dart';
 import 'package:meditate_app/data/services/shared_prefs_service.dart';
@@ -15,7 +16,10 @@ import 'package:meditate_app/domain/models/water_volume.dart';
 /// is no longer today, the intake switches to the total saved for today (0 for
 /// a new day). Every change is also saved as that day's total in the
 /// database, which keeps the history.
-class WaterIntakeRepository extends ChangeNotifier {
+///
+/// A + or −, or a new volume, that can't be saved is reported on
+/// [saveFailures].
+class WaterIntakeRepository extends ChangeNotifier with SaveFailureReporter {
   final SharedPrefsService _prefsService;
   final DatabaseService _databaseService;
   final _loggingService = LoggingService();
@@ -25,6 +29,7 @@ class WaterIntakeRepository extends ChangeNotifier {
   var _intakeDate = '';
   WaterVolume _selectedVolume = WaterVolume.defaultVolume;
   var _loaded = false;
+  var _loadFailed = false;
   late final Future<void> _ready;
 
   /// The day switch in progress, if any (see [refreshDay]).
@@ -44,6 +49,11 @@ class WaterIntakeRepository extends ChangeNotifier {
   int get intakeMl => _intakeMl;
   WaterVolume get selectedVolume => _selectedVolume;
   bool get loaded => _loaded;
+
+  /// Whether the water already logged today couldn't be read, so [intakeMl]
+  /// may be too low. Cleared when a later switch to a new day reads that
+  /// day's saved total.
+  bool get loadFailed => _loadFailed;
 
   /// Completes once the stored values have been loaded.
   Future<void> get ready => _ready;
@@ -92,6 +102,9 @@ class WaterIntakeRepository extends ChangeNotifier {
       );
     } catch (e) {
       _loggingService.e('Error loading water intake, using defaults: $e');
+      // The empty date makes refreshDay read today's total from the
+      // history, which clears this again when it succeeds.
+      _loadFailed = true;
       _intakeDate = '';
       _intakeMl = 0;
       _selectedVolume = WaterVolume.defaultVolume;
@@ -134,14 +147,15 @@ class WaterIntakeRepository extends ChangeNotifier {
     // ml on today while the saved total loads.
     final savedMl = await _savedIntake(today, now);
     _intakeDate = today;
-    _intakeMl = savedMl;
+    _intakeMl = savedMl ?? 0;
+    _loadFailed = savedMl == null;
     notifyListeners();
     await _persistIntake();
   }
 
-  /// The total saved for [day] (the date key of [date]), or 0 when it has
-  /// none or the history can't be read.
-  Future<int> _savedIntake(String day, DateTime date) async {
+  /// The total saved for [day] (the date key of [date]), 0 when it has none,
+  /// or null when the history can't be read.
+  Future<int?> _savedIntake(String day, DateTime date) async {
     try {
       final rows = await _databaseService.waterIntakeDaysBetween(
         day,
@@ -154,6 +168,7 @@ class WaterIntakeRepository extends ChangeNotifier {
       }
     } catch (e) {
       _loggingService.e('Error reading the saved intake of $day: $e');
+      return null;
     }
     return 0;
   }
@@ -166,7 +181,9 @@ class WaterIntakeRepository extends ChangeNotifier {
     await refreshDay();
     _intakeMl += _selectedVolume.ml;
     notifyListeners();
-    await _persistIntake();
+    if (!await _persistIntake()) {
+      reportSaveFailure();
+    }
   }
 
   /// Removes the [selectedVolume] from today's intake, never going below 0.
@@ -177,7 +194,9 @@ class WaterIntakeRepository extends ChangeNotifier {
     await refreshDay();
     _intakeMl = max(0, _intakeMl - _selectedVolume.ml);
     notifyListeners();
-    await _persistIntake();
+    if (!await _persistIntake()) {
+      reportSaveFailure();
+    }
   }
 
   Future<void> selectVolume(WaterVolume volume) async {
@@ -190,14 +209,15 @@ class WaterIntakeRepository extends ChangeNotifier {
       );
     } catch (e) {
       _loggingService.e('Error saving selected water volume: $e');
+      reportSaveFailure();
     }
   }
 
   /// The water drunk on each of the 7 days from [weekStart] (a Monday at
   /// 00:00), in ml, Monday first. The day of the current intake always shows
-  /// [intakeMl], also when saving it in the database failed. The other days
-  /// are 0 when the history can't be read.
-  Future<List<int>> dailyTotals(DateTime weekStart) async {
+  /// [intakeMl], also when saving it in the database failed. Returns null
+  /// when the history can't be read.
+  Future<List<int>?> dailyTotals(DateTime weekStart) async {
     final days = [for (var i = 0; i < 7; i++) dateKey(_addDays(weekStart, i))];
     final totals = List.filled(7, 0);
     try {
@@ -213,6 +233,7 @@ class WaterIntakeRepository extends ChangeNotifier {
       }
     } catch (e) {
       _loggingService.e('Error reading the water history: $e');
+      return null;
     }
     final current = days.indexOf(_intakeDate);
     if (_loaded && current >= 0) {
@@ -241,7 +262,10 @@ class WaterIntakeRepository extends ChangeNotifier {
   static DateTime _addDays(DateTime day, int days) =>
       DateTime(day.year, day.month, day.day + days);
 
-  Future<void> _persistIntake() async {
+  /// Stores the current intake and saves it as its day's total. Returns
+  /// whether both succeeded; a failure is logged.
+  Future<bool> _persistIntake() async {
+    var saved = true;
     try {
       await _prefsService.setString(
         SharedPrefsService.WATER_INTAKE_DATE_KEY,
@@ -253,20 +277,23 @@ class WaterIntakeRepository extends ChangeNotifier {
       );
     } catch (e) {
       _loggingService.e('Error saving water intake: $e');
+      saved = false;
     }
-    await _saveDay();
+    return await _saveDay() && saved;
   }
 
-  /// Saves the current intake as its day's total in the history. A failure
-  /// is only logged.
-  Future<void> _saveDay() async {
+  /// Saves the current intake as its day's total in the history. Returns
+  /// whether that succeeded; a failure is logged.
+  Future<bool> _saveDay() async {
     try {
       await _databaseService.saveWaterIntakeDay(
         date: _intakeDate,
         intakeMl: _intakeMl,
       );
+      return true;
     } catch (e) {
       _loggingService.e('Error saving the water history: $e');
+      return false;
     }
   }
 }

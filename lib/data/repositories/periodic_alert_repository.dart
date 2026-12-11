@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:meditate_app/data/repositories/save_failure_reporter.dart';
 import 'package:meditate_app/data/services/background_task_service.dart';
 import 'package:meditate_app/data/services/logging_service.dart';
 import 'package:meditate_app/data/services/notification_service.dart';
@@ -72,7 +73,10 @@ class PeriodicAlertConfig {
 /// [runBackgroundCheck] reads the active window from storage and only shows
 /// the notification inside it, so changing the window needs no rescheduling.
 /// Whether the alert is on isn't stored: it is whether the task is scheduled.
-abstract class PeriodicAlertRepository extends ChangeNotifier {
+/// A new interval or window that can't be saved is reported on
+/// [saveFailures].
+abstract class PeriodicAlertRepository extends ChangeNotifier
+    with SaveFailureReporter {
   final PeriodicAlertConfig _config;
   final SharedPrefsService _prefsService;
   final NotificationService _notificationService;
@@ -84,6 +88,7 @@ abstract class PeriodicAlertRepository extends ChangeNotifier {
   late TimeOfDay _startTime = _config.defaultStartTime;
   late TimeOfDay _endTime = _config.defaultEndTime;
   var _loaded = false;
+  var _loadFailed = false;
   late final Future<void> _ready;
 
   /// The services can be injected for testing.
@@ -105,6 +110,11 @@ abstract class PeriodicAlertRepository extends ChangeNotifier {
   TimeOfDay get startTime => _startTime;
   TimeOfDay get endTime => _endTime;
   bool get loaded => _loaded;
+
+  /// Whether the stored interval and window couldn't be read, so the
+  /// defaults were loaded instead. The settings load once, so this lasts
+  /// until the app restarts.
+  bool get loadFailed => _loadFailed;
 
   /// Completes once the stored values have been loaded.
   Future<void> get ready => _ready;
@@ -243,6 +253,7 @@ abstract class PeriodicAlertRepository extends ChangeNotifier {
       _loggingService.e(
         'Error loading ${_config.taskName}, using defaults: $e',
       );
+      _loadFailed = true;
       _interval = _config.defaultInterval;
       _startTime = _config.defaultStartTime;
       _endTime = _config.defaultEndTime;
@@ -294,6 +305,7 @@ abstract class PeriodicAlertRepository extends ChangeNotifier {
       await _prefsService.setInt(_config.intervalKey, interval.minutes);
     } catch (e) {
       _loggingService.e('Error saving the interval of ${_config.taskName}: $e');
+      reportSaveFailure();
     }
     if (_enabled) {
       await _backgroundTaskService.cancel(_config.taskName);
@@ -336,6 +348,7 @@ abstract class PeriodicAlertRepository extends ChangeNotifier {
       await _prefsService.setString(_config.endKey, timeKey(end));
     } catch (e) {
       _loggingService.e('Error saving the window of ${_config.taskName}: $e');
+      reportSaveFailure();
     }
     return true;
   }

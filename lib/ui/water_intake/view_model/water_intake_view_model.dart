@@ -29,6 +29,13 @@ class WaterIntakeViewModel extends ChangeNotifier {
   /// E.g. `1.20 L / 2.00 L`.
   String get amountLabel => '${_liters(intakeMl)} L / ${_liters(goalMl)} L';
 
+  /// The note under the amount while the water already logged today couldn't
+  /// be read, so the amount may be too low; null otherwise.
+  String? get loadProblemNote =>
+      _repository.loadFailed
+          ? "The water you logged earlier today couldn't be loaded."
+          : null;
+
   List<WaterVolume> get volumes => WaterVolume.values;
   WaterVolume get selectedVolume => _repository.selectedVolume;
 

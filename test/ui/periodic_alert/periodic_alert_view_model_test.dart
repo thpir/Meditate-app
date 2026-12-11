@@ -8,6 +8,7 @@ import 'package:meditate_app/ui/periodic_alert/view_model/periodic_alert_view_mo
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/services/fake_device_services.dart';
+import '../../data/services/fake_shared_prefs_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +43,23 @@ void main() {
     expect(viewModel.intervals, StandUpInterval.values);
     expect(viewModel.selectedInterval, StandUpInterval.minutes15);
     expect(viewModel.permissionDenied, isFalse);
+    expect(viewModel.loadProblemNote, isNull);
+  });
+
+  test('notes settings that could not be loaded', () async {
+    final failing = StandUpAlertRepository(
+      prefsService: FakeSharedPrefsService(failReads: true),
+      notificationService: notifications,
+      backgroundTaskService: FakeBackgroundTaskService(),
+    );
+    await failing.ready;
+    final model = PeriodicAlertViewModel(failing, alertName: 'stand-up alerts');
+    addTearDown(model.dispose);
+
+    expect(
+      model.loadProblemNote,
+      "Your saved times and interval couldn't be loaded, so check them.",
+    );
   });
 
   test('the toggle turns the alert on and off', () async {

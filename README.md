@@ -8,7 +8,7 @@ A simple meditation app built with Flutter, created to experiment with UI design
 ## Screens
 
 ### Home
-Set your meditation duration and background sound, then start a session. In the top-right corner, the standing-person icon opens the stand-up alert and the drop icon opens the water tracker. A small red dot on an icon shows that its alert is on. The menu in the top-left corner opens your history, the settings and the avatar picker.
+Set your meditation duration and background sound, then start a session. In the top-right corner, the standing-person icon opens the stand-up alert and the drop icon opens the water tracker. A small red dot on an icon shows that its alert is on. The menu in the top-left corner opens your history, the settings and the avatar picker. If a setting can't be read when the app starts, only that setting goes back to its default, and a short message tells you. A short message also tells you when a change or a session can't be saved on your phone.
 
 <img src="screenshots/home.png" alt="Home Screen" width="300"/>
 
@@ -18,10 +18,10 @@ A countdown timer with audio playback, and a gong and a vibration when the sessi
 <img src="screenshots/session.png" alt="Session Screen" width="300"/>
 
 ### History
-Look back at your habits, one week at a time. Pick Meditation or Hydration from the dropdown to see how many minutes you meditated, or how much water you drank, on each day of the week in a bar chart, with today's bar in navy and the week's total underneath. Use the arrows to look back at earlier weeks. Every session of at least a minute is recorded, also when you stop early, and every day's water is kept after the daily reset.
+Look back at your habits, one week at a time. Pick Meditation or Hydration from the dropdown to see how many minutes you meditated, or how much water you drank, on each day of the week in a bar chart, with today's bar in navy and the week's total underneath. Use the arrows to look back at earlier weeks. Every session of at least a minute is recorded, also when you stop early, and every day's water is kept after the daily reset. If a week can't be read, a note under the total says so.
 
 ### Water Intake
-Track how much water you drink today: pick an amount, tap + or − and watch the water rise toward your daily goal. The count resets automatically every day, and each day's total is kept in your history. The bell icon in the top-right corner opens the water alert.
+Track how much water you drink today: pick an amount, tap + or − and watch the water rise toward your daily goal. The count resets automatically every day, and each day's total is kept in your history. The bell icon in the top-right corner opens the water alert. If the water you logged earlier today can't be read, a note under the amount says so.
 
 <img src="screenshots/water_intake.png" alt="Water Intake Screen" width="300"/>
 

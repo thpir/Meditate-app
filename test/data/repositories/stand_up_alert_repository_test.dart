@@ -8,6 +8,7 @@ import 'package:meditate_app/domain/models/water_alert_interval.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/fake_device_services.dart';
+import '../services/fake_shared_prefs_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -16,8 +17,11 @@ void main() {
   late FakeNotificationService notifications;
   late FakeBackgroundTaskService tasks;
 
-  Future<StandUpAlertRepository> createRepository() async {
+  Future<StandUpAlertRepository> createRepository({
+    SharedPrefsService? prefsService,
+  }) async {
     final repository = StandUpAlertRepository(
+      prefsService: prefsService,
       notificationService: notifications,
       backgroundTaskService: tasks,
     );
@@ -93,6 +97,63 @@ void main() {
         );
       },
     );
+  });
+
+  group('load and save problems', () {
+    test('stored settings that read are no problem', () async {
+      final repository = await createRepository();
+      expect(repository.loadFailed, isFalse);
+    });
+
+    test(
+      'settings that can\'t be read load the defaults, as a problem',
+      () async {
+        tasks.scheduled[taskName] = const Duration(minutes: 45);
+        final repository = await createRepository(
+          prefsService: FakeSharedPrefsService(failReads: true),
+        );
+
+        expect(repository.loadFailed, isTrue);
+        expect(repository.loaded, isTrue);
+        expect(repository.enabled, isTrue);
+        expect(repository.interval, StandUpInterval.defaultInterval);
+        expect(
+          repository.startTime,
+          StandUpAlertRepository.config.defaultStartTime,
+        );
+      },
+    );
+
+    test('an interval or window that can\'t be stored is reported and still '
+        'applies', () async {
+      final prefs = FakeSharedPrefsService();
+      final repository = await createRepository(prefsService: prefs);
+      var failures = 0;
+      repository.saveFailures.listen((_) => failures++);
+
+      prefs.failWrites = true;
+      await repository.selectInterval(StandUpInterval.minutes30);
+      await repository.setEndTime(const TimeOfDay(hour: 19, minute: 0));
+      await pumpEventQueue();
+
+      expect(failures, 2);
+      expect(repository.interval, StandUpInterval.minutes30);
+      expect(repository.endTime, const TimeOfDay(hour: 19, minute: 0));
+    });
+
+    test('a rejected window or a saved change reports nothing', () async {
+      final repository = await createRepository(
+        prefsService: FakeSharedPrefsService(),
+      );
+      var failures = 0;
+      repository.saveFailures.listen((_) => failures++);
+
+      await repository.selectInterval(StandUpInterval.minutes30);
+      await repository.setEndTime(const TimeOfDay(hour: 6, minute: 0));
+      await pumpEventQueue();
+
+      expect(failures, 0);
+    });
   });
 
   group('turning the alert on and off', () {

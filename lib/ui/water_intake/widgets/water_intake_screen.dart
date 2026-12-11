@@ -81,13 +81,16 @@ class WaterIntakeBody extends StatelessWidget {
   }
 }
 
-/// The water circle with today's amount underneath.
+/// The water circle with today's amount underneath, and a note when the
+/// water logged earlier today couldn't be loaded.
 class WaterIntakeHeader extends StatelessWidget {
   const WaterIntakeHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<WaterIntakeViewModel>();
+    final typography = ZenTheme.of(context).typography;
+    final loadProblemNote = viewModel.loadProblemNote;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -105,10 +108,15 @@ class WaterIntakeHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(height: ZenSpacing.sectionGap),
-        Text(
-          viewModel.amountLabel,
-          style: ZenTheme.of(context).typography.display,
-        ),
+        Text(viewModel.amountLabel, style: typography.display),
+        if (loadProblemNote != null) ...[
+          const SizedBox(height: ZenSpacing.s8),
+          Text(
+            loadProblemNote,
+            textAlign: TextAlign.center,
+            style: typography.note,
+          ),
+        ],
       ],
     );
   }

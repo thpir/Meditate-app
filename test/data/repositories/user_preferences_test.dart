@@ -6,38 +6,7 @@ import 'package:meditate_app/domain/models/meditation_duration.dart';
 import 'package:meditate_app/domain/models/meditation_sound.dart';
 import 'package:meditate_app/domain/models/water_goal.dart';
 
-/// Keeps the values in a map, and can fail every read.
-class FakeSharedPrefsService implements SharedPrefsService {
-  final Map<String, Object> values;
-  final bool failReads;
-
-  FakeSharedPrefsService({Map<String, Object>? values, this.failReads = false})
-    : values = values ?? {};
-
-  @override
-  Future<String> getString(String key) async {
-    _checkRead();
-    return values[key] as String? ?? '';
-  }
-
-  @override
-  Future<int> getInt(String key) async {
-    _checkRead();
-    return values[key] as int? ?? 0;
-  }
-
-  @override
-  Future<void> setString(String key, String value) async => values[key] = value;
-
-  @override
-  Future<void> setInt(String key, int value) async => values[key] = value;
-
-  void _checkRead() {
-    if (failReads) {
-      throw Exception('read failed');
-    }
-  }
-}
+import '../services/fake_shared_prefs_service.dart';
 
 void main() {
   Future<UserPreferences> load(FakeSharedPrefsService prefsService) async {
@@ -81,6 +50,25 @@ void main() {
     expect(prefsService.values[SharedPrefsService.WATER_GOAL_KEY], 1500);
   });
 
+  final storedValues = <String, Object>{
+    SharedPrefsService.NAME_KEY: 'Alex',
+    SharedPrefsService.AVATAR_KEY: Avatar.kai.id,
+    SharedPrefsService.DURATION_KEY: MeditationDuration.min15.id,
+    SharedPrefsService.SOUND_KEY: MeditationSound.campfire.id,
+    SharedPrefsService.WATER_GOAL_KEY: WaterGoal.ml3000.ml,
+  };
+
+  test('first launch uses the defaults without a load problem', () async {
+    final userPreferences = await load(FakeSharedPrefsService());
+
+    expect(userPreferences.name, '');
+    expect(userPreferences.avatar, Avatar.sofie);
+    expect(userPreferences.duration, MeditationDuration.min5);
+    expect(userPreferences.sound, MeditationSound.none);
+    expect(userPreferences.waterGoal, WaterGoal.defaultGoal);
+    expect(userPreferences.hasLoadProblem, isFalse);
+  });
+
   test('falls back to the defaults when reading fails', () async {
     final userPreferences = await load(FakeSharedPrefsService(failReads: true));
 
@@ -89,22 +77,123 @@ void main() {
     expect(userPreferences.duration, MeditationDuration.min5);
     expect(userPreferences.sound, MeditationSound.none);
     expect(userPreferences.waterGoal, WaterGoal.defaultGoal);
+    expect(userPreferences.hasLoadProblem, isTrue);
   });
 
-  test(
-    'one unknown stored id resets all preferences to the defaults',
-    () async {
-      final userPreferences = await load(
-        FakeSharedPrefsService(
-          values: {
-            SharedPrefsService.NAME_KEY: 'Alex',
-            SharedPrefsService.SOUND_KEY: 999,
-          },
-        ),
-      );
+  test('an unknown sound id resets only the sound', () async {
+    final userPreferences = await load(
+      FakeSharedPrefsService(
+        values: {...storedValues, SharedPrefsService.SOUND_KEY: 999},
+      ),
+    );
 
-      expect(userPreferences.name, '');
-      expect(userPreferences.sound, MeditationSound.none);
-    },
-  );
+    expect(userPreferences.name, 'Alex');
+    expect(userPreferences.avatar, Avatar.kai);
+    expect(userPreferences.duration, MeditationDuration.min15);
+    expect(userPreferences.sound, MeditationSound.none);
+    expect(userPreferences.waterGoal, WaterGoal.ml3000);
+    expect(userPreferences.hasLoadProblem, isTrue);
+  });
+
+  test('an unknown avatar id resets only the avatar', () async {
+    final userPreferences = await load(
+      FakeSharedPrefsService(
+        values: {...storedValues, SharedPrefsService.AVATAR_KEY: 999},
+      ),
+    );
+
+    expect(userPreferences.name, 'Alex');
+    expect(userPreferences.avatar, Avatar.sofie);
+    expect(userPreferences.duration, MeditationDuration.min15);
+    expect(userPreferences.hasLoadProblem, isTrue);
+  });
+
+  test('an unknown duration id resets only the duration', () async {
+    final userPreferences = await load(
+      FakeSharedPrefsService(
+        values: {...storedValues, SharedPrefsService.DURATION_KEY: 999},
+      ),
+    );
+
+    expect(userPreferences.name, 'Alex');
+    expect(userPreferences.avatar, Avatar.kai);
+    expect(userPreferences.duration, MeditationDuration.min5);
+    expect(userPreferences.hasLoadProblem, isTrue);
+  });
+
+  test('a water goal that is no listed goal resets only the goal', () async {
+    final userPreferences = await load(
+      FakeSharedPrefsService(
+        values: {...storedValues, SharedPrefsService.WATER_GOAL_KEY: 1234},
+      ),
+    );
+
+    expect(userPreferences.name, 'Alex');
+    expect(userPreferences.waterGoal, WaterGoal.defaultGoal);
+    expect(userPreferences.hasLoadProblem, isTrue);
+  });
+
+  test('a failed read of one key resets only that preference', () async {
+    final userPreferences = await load(
+      FakeSharedPrefsService(
+        values: storedValues,
+        failingKeys: {SharedPrefsService.NAME_KEY},
+      ),
+    );
+
+    expect(userPreferences.name, '');
+    expect(userPreferences.avatar, Avatar.kai);
+    expect(userPreferences.sound, MeditationSound.campfire);
+    expect(userPreferences.waterGoal, WaterGoal.ml3000);
+    expect(userPreferences.hasLoadProblem, isTrue);
+  });
+
+  test('loading never writes the stored values back', () async {
+    final prefsService = FakeSharedPrefsService(
+      values: {...storedValues, SharedPrefsService.SOUND_KEY: 999},
+    );
+    await load(prefsService);
+
+    expect(prefsService.values[SharedPrefsService.SOUND_KEY], 999);
+  });
+
+  test('a failed save is reported and the change still applies', () async {
+    final prefsService = FakeSharedPrefsService(values: {...storedValues});
+    final userPreferences = await load(prefsService);
+    var failures = 0;
+    userPreferences.saveFailures.listen((_) => failures++);
+
+    prefsService.failWrites = true;
+    userPreferences.name = 'Sam';
+    userPreferences.avatar = Avatar.sage;
+    userPreferences.duration = MeditationDuration.min30;
+    userPreferences.sound = MeditationSound.none;
+    userPreferences.waterGoal = WaterGoal.ml1500;
+    await pumpEventQueue();
+
+    expect(failures, 5);
+    expect(userPreferences.name, 'Sam');
+    expect(userPreferences.avatar, Avatar.sage);
+    expect(userPreferences.waterGoal, WaterGoal.ml1500);
+    expect(prefsService.values[SharedPrefsService.NAME_KEY], 'Alex');
+  });
+
+  test('a successful save reports nothing', () async {
+    final userPreferences = await load(FakeSharedPrefsService());
+    var failures = 0;
+    userPreferences.saveFailures.listen((_) => failures++);
+
+    userPreferences.name = 'Sam';
+    await pumpEventQueue();
+
+    expect(failures, 0);
+  });
+
+  test('loadProblemShown clears the load problem', () async {
+    final userPreferences = await load(FakeSharedPrefsService(failReads: true));
+
+    userPreferences.loadProblemShown();
+
+    expect(userPreferences.hasLoadProblem, isFalse);
+  });
 }

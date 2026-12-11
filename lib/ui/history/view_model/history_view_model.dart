@@ -59,6 +59,9 @@ class HistoryViewModel extends ChangeNotifier {
 
   /// Minutes for meditation, ml for hydration.
   List<int> _amounts = List.filled(7, 0);
+
+  /// Whether the week shown couldn't be read, so its amounts are 0.
+  var _loadFailed = false;
   var _loaded = false;
   var _loadCount = 0;
   var _disposed = false;
@@ -144,6 +147,11 @@ class HistoryViewModel extends ChangeNotifier {
     };
   }
 
+  /// The note under the total when the week shown couldn't be read, so its
+  /// days show 0; null otherwise.
+  String? get loadProblemNote =>
+      _loadFailed ? "This week couldn't be loaded." : null;
+
   /// Whether an earlier week has a recorded day: false at the week of the
   /// first one, and without any.
   bool get canGoToPreviousWeek {
@@ -211,12 +219,16 @@ class HistoryViewModel extends ChangeNotifier {
     final load = ++_loadCount;
     final category = _targetCategory;
     final week = _targetWeekStart;
-    final List<int> amounts;
+    // Null when the week can't be read.
+    final List<int>? amounts;
     final DateTime? first;
     switch (category) {
       case HistoryCategory.meditation:
         final totals = await _meditation.dailyTotals(week);
-        amounts = [for (final total in totals) (total.inSeconds / 60).round()];
+        amounts =
+            totals == null
+                ? null
+                : [for (final total in totals) (total.inSeconds / 60).round()];
         first = await _meditation.firstSessionStart();
       case HistoryCategory.hydration:
         amounts = await _water.dailyTotals(week);
@@ -227,7 +239,8 @@ class HistoryViewModel extends ChangeNotifier {
     }
     _category = category;
     _weekStart = week;
-    _amounts = amounts;
+    _amounts = amounts ?? List.filled(7, 0);
+    _loadFailed = amounts == null;
     _firstWeekStart =
         first == null ? null : MeditationHistoryRepository.weekStart(first);
     _loaded = true;

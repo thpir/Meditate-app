@@ -11,6 +11,8 @@ the maintainer renames **Next release** to its version and date
 
 ## Next release
 
+- Fixed one unreadable or outdated setting resetting all your settings, including your name: now only that setting goes back to its default, and a message tells you once when the app starts.
+- Added messages when storage fails: a short message when a change or a session can't be saved, and a note on Water intake, the alert screens and the History when the water, the alert settings or a week can't be read, instead of silently showing defaults.
 - Fixed water going missing when the phone's clock or time zone changes: switching to another date now continues the water already saved for that day instead of overwriting it with 0.
 - Added a water history: every day's intake is now kept, and the Meditation history became a History screen with a dropdown to switch between Meditation and Hydration, its title following the choice.
 - Added a confirmation before leaving a meditation session with the back arrow, the back gesture or a tapped water reminder, so a session is never ended by accident; leaving from the completion view, or with Stop in the notification, still doesn't ask.

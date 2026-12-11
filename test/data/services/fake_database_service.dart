@@ -12,6 +12,9 @@ class FakeDatabaseService implements DatabaseService {
   /// When true, every call throws, as when the database can't be opened.
   var failing = false;
 
+  /// When true, every write throws, while reads still work.
+  var failWrites = false;
+
   /// Calls to [meditationSessionsBetween], as `(from, to)`.
   final queries = <(DateTime, DateTime)>[];
 
@@ -21,13 +24,20 @@ class FakeDatabaseService implements DatabaseService {
     }
   }
 
+  void _throwIfWriteFails() {
+    _throwIfFailing();
+    if (failWrites) {
+      throw Exception('write failed');
+    }
+  }
+
   @override
   Future<void> insertMeditationSession({
     required DateTime startedAt,
     required Duration duration,
     required Duration plannedDuration,
   }) async {
-    _throwIfFailing();
+    _throwIfWriteFails();
     sessions.add((
       startedAt: startedAt,
       duration: duration,
@@ -65,7 +75,7 @@ class FakeDatabaseService implements DatabaseService {
     required String date,
     required int intakeMl,
   }) async {
-    _throwIfFailing();
+    _throwIfWriteFails();
     waterDays[date] = intakeMl;
   }
 

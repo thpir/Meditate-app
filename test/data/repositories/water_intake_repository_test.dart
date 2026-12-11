@@ -8,6 +8,7 @@ import 'package:meditate_app/domain/models/water_volume.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/fake_database_service.dart';
+import '../services/fake_shared_prefs_service.dart';
 
 /// Holds back reading the water days while [gate] is set, as a slow database.
 class GatedDatabaseService extends FakeDatabaseService {
@@ -29,8 +30,11 @@ void main() {
   late DateTime now;
   late FakeDatabaseService database;
 
-  Future<WaterIntakeRepository> createRepository() async {
+  Future<WaterIntakeRepository> createRepository({
+    SharedPrefsService? prefsService,
+  }) async {
     final repository = WaterIntakeRepository(
+      prefsService: prefsService,
       databaseService: database,
       now: () => now,
     );
@@ -196,6 +200,15 @@ void main() {
       await repository.refreshDay();
 
       expect(repository.intakeMl, 0);
+      expect(repository.loadFailed, isTrue);
+
+      // The next day switch that reads its total clears the problem.
+      database.failing = false;
+      now = DateTime(2026, 11, 23, 9);
+      await repository.refreshDay();
+
+      expect(repository.intakeMl, 200);
+      expect(repository.loadFailed, isFalse);
     });
 
     test('a + during a day switch is added after the switch', () async {
@@ -283,10 +296,20 @@ void main() {
 
     test('shows the current intake also when saving it failed', () async {
       final repository = await createRepository();
-      database.failing = true;
+      database.failWrites = true;
       await repository.add();
 
       expect(await repository.dailyTotals(weekStart), [200, 0, 0, 0, 0, 0, 0]);
+      expect(await repository.firstDay(), DateTime(2026, 11, 23));
+    });
+
+    test('a week that can\'t be read is null', () async {
+      final repository = await createRepository();
+      await repository.add();
+      database.failing = true;
+
+      expect(await repository.dailyTotals(weekStart), isNull);
+      // Only the current intake is known.
       expect(await repository.firstDay(), DateTime(2026, 11, 23));
     });
 
@@ -296,6 +319,102 @@ void main() {
 
       database.waterDays.addAll({'2026-11-10': 0, '2026-11-12': 300});
       expect(await repository.firstDay(), DateTime(2026, 11, 12));
+    });
+  });
+
+  group('load problems', () {
+    test('a stored intake that reads is no problem', () async {
+      final repository = await createRepository();
+
+      expect(repository.loadFailed, isFalse);
+    });
+
+    test('when the stored intake can\'t be read, today\'s saved total is '
+        'used instead', () async {
+      database.waterDays['2026-11-23'] = 700;
+      final repository = await createRepository(
+        prefsService: FakeSharedPrefsService(failReads: true),
+      );
+
+      expect(repository.intakeMl, 700);
+      expect(repository.loadFailed, isFalse);
+    });
+
+    test(
+      'is a problem when neither the intake nor the history reads',
+      () async {
+        database.failing = true;
+        final repository = await createRepository(
+          prefsService: FakeSharedPrefsService(failReads: true),
+        );
+
+        expect(repository.loaded, isTrue);
+        expect(repository.intakeMl, 0);
+        expect(repository.loadFailed, isTrue);
+      },
+    );
+  });
+
+  group('save failures', () {
+    late FakeSharedPrefsService prefs;
+    late WaterIntakeRepository repository;
+    late int failures;
+
+    setUp(() async {
+      prefs = FakeSharedPrefsService();
+      repository = await createRepository(prefsService: prefs);
+      failures = 0;
+      repository.saveFailures.listen((_) => failures++);
+    });
+
+    test(
+      'a + or − that can\'t be stored is reported and still applies',
+      () async {
+        prefs.failWrites = true;
+        await repository.add();
+        await repository.add();
+        await repository.subtract();
+        await pumpEventQueue();
+
+        expect(failures, 3);
+        expect(repository.intakeMl, 200);
+      },
+    );
+
+    test('a + whose day can\'t be saved in the history is reported', () async {
+      database.failWrites = true;
+      await repository.add();
+      await pumpEventQueue();
+
+      expect(failures, 1);
+      expect(prefs.values[SharedPrefsService.WATER_INTAKE_KEY], 200);
+    });
+
+    test('a volume that can\'t be stored is reported', () async {
+      prefs.failWrites = true;
+      await repository.selectVolume(WaterVolume.ml500);
+      await pumpEventQueue();
+
+      expect(failures, 1);
+      expect(repository.selectedVolume, WaterVolume.ml500);
+    });
+
+    test('a day switch that can\'t be stored isn\'t reported', () async {
+      prefs.failWrites = true;
+      database.failWrites = true;
+      now = DateTime(2026, 11, 24, 8);
+      await repository.refreshDay();
+      await pumpEventQueue();
+
+      expect(failures, 0);
+    });
+
+    test('saved changes report nothing', () async {
+      await repository.add();
+      await repository.selectVolume(WaterVolume.ml100);
+      await pumpEventQueue();
+
+      expect(failures, 0);
     });
   });
 

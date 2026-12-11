@@ -504,8 +504,10 @@ Scaffold(
 ### Feedback
 
 - **Rejected input** (e.g. an end time before the start time): a `SnackBar` with one plain sentence. The theme makes it ink with cream text; don't set colors.
+- **Settings that couldn't be loaded** at launch: a `SnackBar` with one plain sentence, shown once (see `AppHome` in `main.dart`).
+- **A change that couldn't be saved** (a setting, a + or −, a recorded session): a `SnackBar` with one plain sentence that says what is lost, at most one at a time (see `SaveFailureMessenger` in `main.dart`). It reports a moment, so it may go away.
 - **Text that needs fixing** while the user types: `ZenTextField(errorText: …)`, one plain sentence that says how to fix it.
-- **A lasting problem** (e.g. notifications blocked): a `note` text, centred, under the element it concerns, as long as the problem lasts.
+- **A lasting problem** (e.g. notifications blocked): a `note` text, centred, under the element it concerns, as long as the problem lasts. Data that couldn't be loaded, so the screen shows a fallback, is one too: a note under the amount on Water intake, under the total in History (`ZenSpacing.s8` below), and under the interval chips of an alert (`ZenSpacing.sectionGap` below, so it doesn't read as one more row of chips). Never a snack bar there: it would go away while the wrong numbers stay.
 - **State** (on, selected) shows in the component itself (ink fill), not in a message.
 - **A completed goal** (a session that ran to its end): a completion view in the screen itself, with `ZenConfetti` (see [Screen layout](#screen-layout)).
 - **An action that can't be undone** (leaving a running session): ask first with a `ZenConfirmDialog`. Ask only when something would be lost: the session's completion view leaves without asking.

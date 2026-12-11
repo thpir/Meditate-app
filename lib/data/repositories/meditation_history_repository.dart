@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:meditate_app/data/repositories/save_failure_reporter.dart';
 import 'package:meditate_app/data/services/database_service.dart';
 import 'package:meditate_app/data/services/logging_service.dart';
 
@@ -8,8 +9,10 @@ import 'package:meditate_app/data/services/logging_service.dart';
 /// It keeps nothing in memory and loads nothing at start: it answers queries.
 /// It notifies its listeners after recording a session, so a screen showing
 /// the history can reload. It is app-wide, so a session that is recorded
-/// while its screen closes is still saved.
-class MeditationHistoryRepository extends ChangeNotifier {
+/// while its screen closes is still saved. A session that can't be recorded
+/// is reported on [saveFailures].
+class MeditationHistoryRepository extends ChangeNotifier
+    with SaveFailureReporter {
   /// Sessions shorter than this aren't recorded, so opening and closing a
   /// session by accident adds nothing.
   static const minimumDuration = Duration(minutes: 1);
@@ -34,8 +37,8 @@ class MeditationHistoryRepository extends ChangeNotifier {
   /// (without the time it was paused), out of the [plannedDuration] the user
   /// chose. Does nothing when [duration] is shorter than [minimumDuration].
   ///
-  /// A failure is logged and never reaches the caller: a session that can't
-  /// be recorded must not block the app.
+  /// A failure is logged and reported on [saveFailures], and never reaches
+  /// the caller: a session that can't be recorded must not block the app.
   Future<void> recordSession({
     required DateTime startedAt,
     required Duration duration,
@@ -55,6 +58,7 @@ class MeditationHistoryRepository extends ChangeNotifier {
       );
     } catch (e) {
       _loggingService.e('Error recording a meditation session: $e');
+      reportSaveFailure();
       return;
     }
     notifyListeners();
@@ -62,9 +66,9 @@ class MeditationHistoryRepository extends ChangeNotifier {
 
   /// The time meditated on each of the 7 days from [weekStart] (see
   /// [MeditationHistoryRepository.weekStart]), Monday first. A session counts
-  /// on the local date it started. Returns 7 zeros when the history can't be
+  /// on the local date it started. Returns null when the history can't be
   /// read.
-  Future<List<Duration>> dailyTotals(DateTime weekStart) async {
+  Future<List<Duration>?> dailyTotals(DateTime weekStart) async {
     final days = [for (var i = 0; i < 7; i++) addDays(weekStart, i)];
     final totals = List.filled(7, Duration.zero);
     try {
@@ -83,7 +87,7 @@ class MeditationHistoryRepository extends ChangeNotifier {
       }
     } catch (e) {
       _loggingService.e('Error reading the meditation history: $e');
-      return List.filled(7, Duration.zero);
+      return null;
     }
     return totals;
   }

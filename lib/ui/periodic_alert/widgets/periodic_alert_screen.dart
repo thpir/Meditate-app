@@ -147,7 +147,8 @@ class PeriodicAlertHeader extends StatelessWidget {
   }
 }
 
-/// The active time window and the interval chips.
+/// The active time window and the interval chips, with a note underneath
+/// when the stored settings couldn't be loaded.
 class PeriodicAlertControls extends StatelessWidget {
   const PeriodicAlertControls({super.key});
 
@@ -176,6 +177,7 @@ class PeriodicAlertControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<PeriodicAlertViewModel>();
+    final loadProblemNote = viewModel.loadProblemNote;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: ZenSizes.maxContentWidth),
       child: Column(
@@ -231,6 +233,14 @@ class PeriodicAlertControls extends StatelessWidget {
                 ),
             ],
           ),
+          if (loadProblemNote != null) ...[
+            const SizedBox(height: ZenSpacing.sectionGap),
+            Text(
+              loadProblemNote,
+              textAlign: TextAlign.center,
+              style: ZenTheme.of(context).typography.note,
+            ),
+          ],
         ],
       ),
     );

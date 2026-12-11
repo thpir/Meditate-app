@@ -4,7 +4,7 @@
 |---|---|
 | **Product** | Meditate App |
 | **Product version** | 0.6.0+8 |
-| **Last updated** | 2026-12-09 |
+| **Last updated** | 2026-12-11 |
 | **Owner** | thpir |
 | **Related documents** | [ARCHITECTURE.md](ARCHITECTURE.md) (code structure, conventions) · [DESIGN.md](DESIGN.md) (design system) · [README.md](README.md) (overview, screens) · [CHANGELOG.md](CHANGELOG.md) (release history) |
 
@@ -144,6 +144,19 @@ Every user choice is stored on the device right away and restored on the next la
 - After changing any setting from sections 7.2 to 7.7 and restarting the app, the changed value is shown.
 - Recorded meditation sessions and the water intake of every day are kept as well (FR-HIS-01, FR-WAT-09).
 - Exceptions: a session in progress can't be resumed, only its time is recorded (FR-SES-08), the water counter starts again at 0 every day (FR-WAT-08), and whether the stand-up and water alerts are on is kept by Android's task scheduler rather than by the app (FR-STA-07, FR-WAL-09).
+
+**FR-APP-04 · Settings that couldn't be loaded**
+When a stored user preference (name, avatar, duration, sound or water goal) can't be read, or matches no option, only that preference uses its default (FR-APP-02), and the user is told once.
+- After loading, a snack bar reads "Some of your settings couldn't be loaded, so their defaults are used." It appears once per launch, also when a notification opened Water intake on top of Home.
+- The other preferences keep their stored values.
+- On first launch (nothing stored yet) no message appears.
+
+**FR-APP-05 · Changes that couldn't be saved**
+When a change the user makes can't be stored on the device, the change still applies while the app runs, and a snack bar tells the user.
+- This covers every setting saved right away: the name, avatar, duration, sound and water goal (FR-HOME-02, FR-HOME-03, FR-PRO-02 to FR-PRO-04), the selected water volume and every + or − (FR-WAT-04 to FR-WAT-06), and the interval and active window of both alerts (FR-STA-04, FR-STA-05, FR-WAL-04, FR-WAL-05). The snack bar reads "Your change couldn't be saved, so it will be lost when the app closes."
+- When a meditation session can't be recorded (FR-HIS-01), the snack bar reads "This session couldn't be saved in your history." It also appears when the session screen has already closed.
+- At most one of these messages shows at a time: while one is on screen, further failures (such as every keystroke in the name field) add no new message. After it has gone, the next failure shows it again.
+- Saves the app makes by itself, such as switching the water intake to a new day (FR-WAT-08), show no message.
 
 ### 7.2 Home (FR-HOME)
 
@@ -326,6 +339,11 @@ These apply only when a sound plays. With "None", the session runs on through ca
 - A bell icon (top right of the app bar, tooltip "Water alert") opens the Water alert screen (FR-WAL-01).
 - The icon looks the same whether the alert is on or off.
 
+**FR-WAT-11 · Water that couldn't be loaded**
+- When the water already logged today can't be read, the intake starts at 0 ml, and under the amount label a note reads "The water you logged earlier today couldn't be loaded."
+- When only the stored intake can't be read, today's total is taken from the history (FR-WAT-09) instead, and no note appears.
+- The note stays while the screen shows that intake, also after a + or −. It goes once a later switch to a new day (FR-WAT-08) reads that day's total.
+
 ### 7.5 Profile and settings (FR-PRO)
 
 *Source: `lib/ui/user_settings/`, `lib/ui/pick_avatar/`*
@@ -386,6 +404,11 @@ These apply only when a sound plays. With "None", the session runs on through ca
 - Whether the alert is on isn't stored by the app: the screen shows "On" when Android still has the check scheduled.
 - No check runs while the battery is low (NFR-PWR-02).
 
+**FR-STA-08 · Settings that couldn't be loaded**
+- When the stored interval and window can't be read, the screen shows the defaults (FR-APP-02), and under the interval chips a note reads "Your saved times and interval couldn't be loaded, so check them."
+- The settings are read once per launch, so the note stays until the app restarts, also after the user changes them.
+- A stored value that is invalid (not a listed interval, not a valid time, or a start that isn't before the end) still falls back to its default without a note (section 8).
+
 ### 7.7 Water alert (FR-WAL)
 
 *Source: `lib/ui/water_alert/`, `lib/ui/periodic_alert/`, `lib/data/repositories/water_alert_repository.dart`, `lib/data/repositories/periodic_alert_repository.dart`, `lib/data/services/notification_service.dart`, `lib/background_task_handler.dart`, `lib/main.dart` (tapping a reminder), `android/app/src/main/res/raw/water_drop.mp3`*
@@ -433,6 +456,9 @@ The water alert works like the stand-up alert (FR-STA), with its own settings, i
 **FR-WAL-09 · Keeps running**
 - As FR-STA-07: the alert keeps running while the app is closed and after the device restarts, until the user turns it off. Whether it is on isn't stored by the app: the screen shows "On" when Android still has the check scheduled. No check runs while the battery is low (NFR-PWR-03).
 
+**FR-WAL-10 · Settings that couldn't be loaded**
+- As FR-STA-08: when the stored interval and window can't be read, the screen shows the defaults with the note "Your saved times and interval couldn't be loaded, so check them." until the app restarts.
+
 ### 7.8 History (FR-HIS)
 
 *Source: `lib/ui/history/`, `lib/domain/models/history_category.dart`, `lib/data/repositories/meditation_history_repository.dart`, `lib/data/repositories/water_intake_repository.dart` (the water days), `lib/data/services/database_service.dart`, `lib/ui/meditation_session/view_model/meditation_session_view_model.dart` (recording)*
@@ -443,6 +469,7 @@ The History screen shows one habit at a time, meditation or hydration (FR-HIS-07
 - A run of a session starts when its timer starts at `00:00` and ends when the session ends (FR-SES-07) or the user leaves the session screen (FR-SES-08, after confirming, also from a tapped water reminder, FR-WAL-06). Pausing and resuming stays within the same run. After the end, the replay button in the completion view (FR-SES-09) starts a new run, which is recorded on its own.
 - When a run ends, the app records when it started (local date and time), how long it ran without the time it was paused, and the duration the user chose. A completed run is recorded with its full duration.
 - A run shorter than 1 minute isn't recorded, so opening and closing a session by accident adds nothing.
+- A run that can't be recorded is left out of the history, and a snack bar tells the user (FR-APP-05).
 - Recorded sessions are kept on the device (section 8) until the app's data is cleared or the app is uninstalled.
 
 **FR-HIS-02 · Screen**
@@ -471,6 +498,10 @@ The History screen shows one habit at a time, meditation or hydration (FR-HIS-07
 - A dropdown above the week switcher offers "Meditation" and "Hydration". Choosing one changes the title right away, and the chart, axis and total once the week has loaded.
 - The week shown stays the same when switching, also when it is before the other habit's first recorded day.
 - The choice isn't stored: the screen opens on meditation each time.
+
+**FR-HIS-08 · A week that couldn't be loaded**
+- When the chosen habit's days of the week shown can't be read, every day shows 0 and the total reads 0 (FR-HIS-06), and under the total a note reads "This week couldn't be loaded."
+- The note belongs to the week and habit shown: it goes when another week or habit loads, or when the history changes and the week reloads.
 
 ## 8. Data and persistence
 
@@ -513,13 +544,13 @@ Whether the stand-up and water alerts are on isn't one of these keys: Android's 
 
 Fallback behaviour:
 
-- If reading the user preferences fails, or a stored avatar, duration or sound id matches no option, **all** user preferences (name, avatar, duration, sound and water goal) fall back to the defaults of FR-APP-02 for that launch. Stored values aren't overwritten until the user changes them (KL-09).
-- If reading the water data fails, the intake is 0 ml, the date is empty and the selected volume is 200 ml.
-- If reading the stand-up settings fails, or the stored window's start isn't before its end, the interval is 15 minutes and the window is 08:00 to 17:00.
-- If reading the water alert settings fails, or the stored window's start isn't before its end, the interval is 1 hour and the window is 08:00 to 20:00.
-- Save failures are logged. The change still applies in memory while the app runs.
-- If the meditation history can't be read, the chart shows 0 minutes for every day and ‹ is disabled. If a session can't be recorded, the error is logged and the session is left out of the history.
-- If the water history can't be read, the chart shows 0 ml for every day except the day of the current intake, and ‹ goes back only as far as that day. If a day can't be saved, the error is logged; the intake itself is still stored in `shared_preferences`.
+- Each user preference (name, avatar, duration, sound and water goal) loads on its own. If reading it fails, or its stored id or amount matches no option, only that preference falls back to its default of FR-APP-02 for that launch, and the user sees a snack bar once (FR-APP-04). The stored value isn't overwritten until the user changes that setting.
+- If reading the water data fails, the date is empty and the selected volume is 200 ml. The intake becomes today's total from the water history (0 when it has none); when that can't be read either, it is 0 ml and Water intake shows a note (FR-WAT-11).
+- If reading the stand-up settings fails, the interval is 15 minutes and the window is 08:00 to 17:00, and the screen shows a note (FR-STA-08). If the stored window's start isn't before its end, the same defaults apply without a note.
+- If reading the water alert settings fails, the interval is 1 hour and the window is 08:00 to 20:00, and the screen shows a note (FR-WAL-10). If the stored window's start isn't before its end, the same defaults apply without a note.
+- Save failures are logged. The change still applies in memory while the app runs, and the user sees a snack bar for a change they made (FR-APP-05). A save the app makes by itself (the day switch of the water intake, or saving the stored day at start) is only logged.
+- If the meditation history can't be read, the chart shows 0 minutes for every day with a note (FR-HIS-08). If the first session can't be read, ‹ is disabled. If a session can't be recorded, the error is logged, the session is left out of the history and the user sees a snack bar (FR-APP-05).
+- If the water history can't be read, the chart shows 0 ml for every day with a note (FR-HIS-08). If the first day with water can't be read, ‹ goes back only as far as the day of the current intake. If a day can't be saved, the error is logged and the user sees a snack bar (FR-APP-05); the intake itself is still stored in `shared_preferences` when that works.
 
 ## 9. Non-functional requirements
 
@@ -534,11 +565,11 @@ Fallback behaviour:
 
 ### Reliability (NFR-REL)
 
-- **NFR-REL-01** A storage failure never blocks the app. On a read error the app falls back to defaults (section 8) and stays usable. Errors are logged through `LoggingService`.
+- **NFR-REL-01** A storage failure never blocks the app. On a read error the app falls back to defaults (section 8) and stays usable. Errors are logged through `LoggingService`. The user is told when the shown data is a fallback: once with a snack bar for the user preferences (FR-APP-04), and with a note on the screen for today's water, the alert settings and the history (FR-WAT-11, FR-STA-08, FR-WAL-10, FR-HIS-08). A change or session that can't be saved is reported with a snack bar (FR-APP-05).
 - **NFR-REL-02** An audio failure never blocks a session. If a sound can't be loaded or played, the session runs silently. If the session's notification or the audio focus fails, the session runs without them. Errors are logged.
 - **NFR-REL-03** Water intake is saved right after every + or −, so it survives the app being closed.
 - **NFR-REL-04** A notification or background-task failure never blocks the app. Errors are logged through `LoggingService`, and the app stays usable.
-- **NFR-REL-05** A database failure never blocks the app or a session: a session that can't be recorded ends and closes as usual, and a history that can't be read shows 0 minutes or 0 ml (section 8). Water logging never waits for the database. Errors are logged through `LoggingService`.
+- **NFR-REL-05** A database failure never blocks the app or a session: a session that can't be recorded ends and closes as usual, and a history that can't be read shows 0 minutes or 0 ml with a note (section 8). Water logging never waits for the database. Errors are logged through `LoggingService`.
 
 ### Responsiveness (NFR-PERF)
 
@@ -583,7 +614,7 @@ These are gaps in the current behaviour. They're listed here so the requirements
 | KL-06 | ~~Leaving a session, also by tapping a water reminder, asks for no confirmation, and the session can't be resumed (only its time so far is recorded, FR-HIS-01).~~ *Implemented* 2026-12-09: leaving with the back arrow, the back gesture or a tapped water reminder asks for confirmation first (FR-SES-14). A session that is left still can't be resumed, by choice. Stop in the notification and swiping a paused session away still leave without asking. | FR-SES-08, FR-SES-14, FR-WAL-06 |
 | KL-07 | ~~Water intake keeps only today's total: there's no history.~~ *Implemented* 2026-12-09: every day's total is saved and shown per week in the History, under Hydration (FR-WAT-09, FR-HIS-07). Days before this version aren't known, except the last day logged before updating. | FR-WAT-09, FR-HIS-07 |
 | KL-08 | ~~The daily reset uses the device's local date, so changing the clock or time zone can trigger or skip a reset, and put water on another day in the History.~~ *Implemented* 2026-12-09: changing the date no longer loses water. The intake continues the total already saved for the new date, and saved days are never overwritten (FR-WAT-08, FR-WAT-09). Still, by choice: "today" is the date the device shows, as for sessions (FR-HIS-03), so water added while the clock is wrong goes on that wrong day. A water reminder can show for a day whose goal was already reached after the clock is set back, until Water intake is opened (FR-WAL-08). | FR-WAT-08, FR-WAT-09, FR-WAL-08 |
-| KL-09 | One invalid stored preference resets all user preferences, including the name, to defaults for that launch. Storage errors are only logged, and the user isn't told. | Section 8, NFR-REL-01 |
+| KL-09 | ~~One invalid stored preference resets all user preferences, including the name, to defaults for that launch. Storage errors are only logged, and the user isn't told.~~ *Implemented* 2026-12-11: each preference falls back on its own and the user is told once (FR-APP-04). A change or session that can't be saved shows a snack bar (FR-APP-05), and water, alert settings or a history week that can't be read show a note (FR-WAT-11, FR-STA-08, FR-WAL-10, FR-HIS-08). Still only logged: invalid stored alert values, a first session or first day with water that can't be read (‹ is then disabled sooner), saves the app makes by itself, and every failure in the background checks of the alerts. | Section 8, NFR-REL-01, FR-APP-04, FR-APP-05 |
 | KL-10 | No onboarding asks for a name, so with an empty name Home reads "Welcome ". | FR-APP-02, FR-HOME-01 |
 | KL-11 | Durations are fixed (5–60 minutes in 5-minute steps): there's no custom duration and no interval bells. | FR-HOME-02 |
 | KL-12 | There are no reminders or notifications for meditating (only for standing up, FR-STA, and drinking water, FR-WAL). | FR-SES |

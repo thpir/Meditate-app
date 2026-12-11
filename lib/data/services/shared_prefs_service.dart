@@ -25,7 +25,9 @@ class SharedPrefsService {
     try {
       _loggingService.i('Saving string to SharedPreferences: $key = $value');
       _prefs = await SharedPreferences.getInstance();
-      await _prefs.setString(key, value);
+      if (!await _prefs.setString(key, value)) {
+        throw Exception('the platform did not save it');
+      }
     } catch (e) {
       _loggingService.e('Error saving string to SharedPreferences: $e');
       throw Exception('Error saving string to SharedPreferences: $e');
@@ -47,7 +49,9 @@ class SharedPrefsService {
     try {
       _loggingService.i('Saving int to SharedPreferences: $key = $value');
       _prefs = await SharedPreferences.getInstance();
-      await _prefs.setInt(key, value);
+      if (!await _prefs.setInt(key, value)) {
+        throw Exception('the platform did not save it');
+      }
     } catch (e) {
       _loggingService.e('Error saving int to SharedPreferences: $e');
       throw Exception('Error saving int to SharedPreferences: $e');
